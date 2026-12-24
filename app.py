@@ -7,6 +7,7 @@ import argparse
 import itertools
 import json
 import re
+import shutil
 import subprocess
 import threading
 import time
@@ -18,6 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import ai
 import download as d
+import seasons
 
 INDEX = d.ROOT / "web" / "index.html"
 RECOMMEND_HOURS = 3  # how long a fetched list is reused
@@ -38,6 +40,7 @@ DEFAULTS = {
     "hideOwned": False,
     "hideSeen": False,
     "searchKinds": False,
+    "record": 2,  # how much the AI writes into the profile, 0 (nothing) to 4; see ai.RECORD
 }
 
 
@@ -91,6 +94,9 @@ class Settings:
                 if not isinstance(value, list) or not set(value) <= set(CHOICES[name]):
                     raise ValueError(name)
                 value = [c for c in CHOICES[name] if c in value]
+            elif name == "record":
+                if type(value) is not int or not 0 <= value < len(ai.RECORD):
+                    raise ValueError(name)
             elif name not in DEFAULTS or not isinstance(value, bool):
                 raise ValueError(name)
             values[name] = value
@@ -421,6 +427,12 @@ def trash(paths):
         raise d.DownloadError("没能移到废纸篓，文件没有删除") from None
 
 
+def disk(folder):
+    """Room on the disk the downloads go to, in bytes. The folder may not exist yet."""
+    usage = shutil.disk_usage(next(p for p in (folder, *folder.parents) if p.exists()))
+    return {"free": usage.free, "total": usage.total}
+
+
 def library(output):
     shows = []
     for folder in sorted(output.iterdir()) if output.is_dir() else []:
@@ -476,7 +488,7 @@ def byte_range(header, size):
 
 
 class Handler(BaseHTTPRequestHandler):
-    queue = settings = lists = profile = brain = assistant = None  # set by make_server
+    queue = settings = lists = profile = brain = assistant = seasons = None  # set by make_server
 
     def _allowed(self):
         """Only this page may talk to the server, not other sites in the browser."""
@@ -563,7 +575,8 @@ class Handler(BaseHTTPRequestHandler):
         routes = {
             "/api/info": lambda: {
                 "site": d.SITE, "domain": d.DOMAIN, "folder": str(output),
-                "kinds": list(d.BROWSE_KINDS), "filters": {k: list(v) for k, v in d.FILTERS.items()},
+                "kinds": list(d.BROWSE_KINDS), "season": seasons.current(),
+                "firstYear": seasons.FIRST_YEAR, "filters": {k: list(v) for k, v in d.FILTERS.items()},
             },
             "/api/browse": lambda: self.lists.browse(valid_browse(query)),
             "/api/search": lambda: d.search(query["q"]),
@@ -573,11 +586,14 @@ class Handler(BaseHTTPRequestHandler):
                 for e in fetch_episodes(valid_key(query["key"]))
             ],
             "/api/state": self.queue.state,
+            "/api/disk": lambda: disk(output),
             "/api/library": lambda: library(output),
             "/api/settings": self.settings.reply,
             "/api/recommend": lambda: self.lists.recommend(
                 valid_kind(query["kind"]), self.settings.values
             ),
+            "/api/season": lambda: self._season(query),
+            "/api/season/site": lambda: self._season_on_site(query),
             "/api/profile": self.profile.reply,
             "/api/brain": self.brain.reply,
             "/api/home": self.assistant.home,
@@ -644,6 +660,21 @@ class Handler(BaseHTTPRequestHandler):
 
         self._answer(action)
 
+    def _season(self, query):
+        """One season's shows by score, in the regions the user wants; "top" asks for fewer."""
+        top = int(query.get("top", seasons.SHOWS))
+        if top < 1:
+            raise ValueError("bad top")
+        regions = self.settings.values["regions"]
+        shows = self.seasons.top(int(query["year"]), int(query["quarter"]))
+        return [s for s in shows if s["region"] in regions][:top]
+
+    def _season_on_site(self, query):
+        """Where the site has them: {id: card or None}, without those not known yet."""
+        found = self.seasons.on_site(self._season(query))
+        cards = {c["key"]: c for c in self.lists.owned([m for m in found.values() if m])}
+        return {i: m and cards[m["key"]] for i, m in found.items()}
+
     def _show_folder(self, title):
         path = d.episode_path(self.queue.output, title, "").parent
         if not path.exists():
@@ -666,6 +697,7 @@ def make_server(output, port, folder=d.ROOT):
         "profile": profile,
         "lists": lists,
         "brain": brain,
+        "seasons": seasons.Seasons(folder / "seasons.json"),
         "assistant": ai.Assistant(brain, lists, profile, settings, lambda: library(output)),
     }
     handler = type("BoundHandler", (Handler,), parts)

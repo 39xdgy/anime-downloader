@@ -230,6 +230,8 @@ settings.tmp
 profile.tmp
 ai.json
 ai.tmp
+seasons.json
+seasons.tmp
 reference/
 downloads/
 *.ts

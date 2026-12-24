@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import threading
 import time
+from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 import ai
 import app
 import download as d
+import seasons
 
 
 @pytest.fixture(autouse=True)
@@ -326,10 +328,10 @@ def test_ai_actions_and_portrait(server, claude, tmp_path):
     _, answers = claude
     answers.append(answer(
         actions=[{"type": "mark", "title": "夏目友人帐", "stars": 5}, {"type": "open", "view": "library"}],
-        remember={"like": True, "text": "治愈"},
+        remember=[{"like": True, "text": "治愈"}],
     ))  # fmt: skip
     r = post(server, "/api/ai", {"message": "看过夏目，九分"})[1]
-    assert r["actions"][0]["show"]["title"] == "夏目友人帐第1季" and r["remember"]["text"] == "治愈"
+    assert r["actions"][0]["show"]["title"] == "夏目友人帐第1季" and r["remember"] == [{"like": True, "text": "治愈"}]
     assert not (tmp_path / "profile.json").exists()  # nothing is recorded behind the user's back
     assert post(server, "/api/portrait", {})[0] == 502
     for title in ("甲", "乙", "丙"):
@@ -603,3 +605,137 @@ def test_home_follows_the_profile(server, claude, monkeypatch):
     assert home()["stale"] is False and "冰菓" not in [s["title"] for s in home()["picks"]]
     profile.set_home({**profile.values["home"], "at": time.time() - 4000})
     assert home()["stale"] is True
+
+
+def test_how_much_goes_into_the_profile(server, claude):
+    asked, answers = claude
+    offered = [{"like": True, "text": t} for t in ("治愈", "治愈", "慢节奏", " ", "冰菓")]
+    server.RequestHandlerClass.profile.mark({"title": "冰菓"}, {}, seen=True)
+
+    def chat(level):
+        assert post(server, "/api/settings", {"record": level})[0] == 200
+        answers.append(answer(remember=[dict(o) for o in offered]))
+        return [r["text"] for r in post(server, "/api/ai", {"message": "想看治愈的"})[1]["remember"]]
+
+    assert chat(0) == [] and ai.RECORD[0] in asked[-1]  # even if the model does not listen
+    assert chat(4) == ["治愈", "慢节奏"] and ai.RECORD[4] in asked[-1]
+    post(server, "/api/taste", {"text": "治愈", "like": False})
+    assert chat(2) == ["慢节奏"]
+    for bad in (-1, 5, True, "2", 1.5):
+        assert post(server, "/api/settings", {"record": bad})[0] == 400
+
+
+def subject(i, title, score, votes=500, day="2023-10-02", platform="TV", tags=("日本",), **more):
+    return {"id": i, "name": more.pop("name", title), "name_cn": title, "date": day,
+            "platform": platform, "meta_tags": list(tags), "infobox": [],
+            "rating": {"score": score, "total": votes}, "images": {"common": f"{i}.jpg"}, **more}  # fmt: skip
+
+
+def on_site(title, year="2023", kind="动漫"):
+    return {"key": title, "title": title, "kind": kind, "year": year, "status": "", "image": ""}
+
+
+def test_season_dates():
+    assert [str(x) for x in seasons.span(2023, 4)] == ["2023-09-21", "2023-12-22"]
+    assert [str(x) for x in seasons.span(2024, 1)] == ["2023-12-22", "2024-03-22"]
+    assert seasons.current(date(2026, 12, 31)) == (2026, 4)
+    assert seasons.current(date(2027, 1, 1)) == (2027, 1)
+
+
+def test_the_right_season_or_none():
+    def match(title, *results, day="2023-10-02", aliases=()):
+        show = {"title": title, "aliases": list(aliases), "date": day}
+        return (seasons.same_show(show, list(results)) or {}).get("title")
+
+    first, second = on_site("间谍过家家", "2022"), on_site("间谍过家家第2季")
+    assert match("间谍过家家 第二季", first, second) == "间谍过家家第2季"
+    assert match("间谍过家家 第二季", first) is None
+    assert match("瑞克和莫蒂 第七季", on_site("瑞克与莫蒂第7季")) == "瑞克与莫蒂第7季"
+    middle = on_site("无职转生到了异世界就拿出真本事第3季")
+    assert match("无职转生 第三季 ～到了异世界就拿出真本事～", middle) == middle["title"]
+    # A subtitle here is a season number there, but only if it is from the same year.
+    school = on_site("黑执事第4季", "2024")
+    assert match("黑执事 -寄宿学校篇-", school, day="2024-04-13") == "黑执事第4季"
+    assert match("黑执事 -寄宿学校篇-", school) is None
+    assert match("银魂°", on_site("银魂", "2008"), day="2015-04-08") is None
+    assert match("虫师", on_site("虫师", kind="电影")) is None
+    assert seasons.parts("石纪元 新世界 第2部分")[1] == 0
+
+
+def test_season_list(server, monkeypatch):
+    asked = []
+    pages = [
+        subject(1, "葬送的芙莉莲", 8.5), subject(2, "某剧场版", 8.4, platform="剧场版"),
+        subject(3, "芙莉莲 迷你短篇", 8.3), subject(4, "少人评", 8.0, 300), subject(5, "多人评", 8.0, 900),
+        subject(6, "凡人修仙传 新年番", 7.8, platform="WEB", tags=("中国",)),
+    ]  # fmt: skip
+
+    def ask(first, after, votes, offset):
+        asked.append((str(first), votes, offset))
+        return {"total": len(pages), "data": pages[offset : offset + 4]}
+
+    site = {"葬送的芙莉莲": [on_site("葬送的芙莉莲")], "多人评": []}
+
+    def search(title):
+        if title not in site:
+            raise d.DownloadError("网络错误")
+        return site[title]
+
+    monkeypatch.setattr(seasons, "ask", ask)
+    monkeypatch.setattr(d, "search", search)
+
+    def get(path):
+        status, body = call(server, "GET", path)
+        return status, json.loads(body)
+
+    q = "year=2023&quarter=4"
+    status, shows = get(f"/api/season?{q}")
+    assert status == 200 and [s["title"] for s in shows] == ["葬送的芙莉莲", "多人评", "少人评", "凡人修仙传 新年番"]
+    assert len(get(f"/api/season?{q}&top=3")[1]) == 3
+    assert ("2023-09-21", 300, 0) in asked and len(asked) == 4  # kept, not asked again
+
+    found = get(f"/api/season/site?{q}")[1]
+    assert found["1"]["title"] == "葬送的芙莉莲" and found["1"]["have"] is False
+    assert found["5"] is None and "4" not in found  # not there, and not known
+    site["少人评"] = [on_site("少人评")]
+    assert get(f"/api/season/site?{q}")[1]["4"]["title"] == "少人评"  # a failed search is tried again
+
+    post(server, "/api/settings", {"regions": ["大陆"]})
+    assert [s["id"] for s in get(f"/api/season?{q}")[1]] == [6]
+    for bad in ("year=2023&quarter=5", "year=2099&quarter=1", "year=1980&quarter=1", "year=x&quarter=1", q + "&top=0"):
+        assert get(f"/api/season?{bad}")[0] == 400
+
+
+def test_one_site_show_belongs_to_one_entry(tmp_path, monkeypatch):
+    monkeypatch.setattr(d, "search", lambda title: [on_site("葬送的芙莉莲")])
+    shows = [seasons.describe(subject(1, "葬送的芙莉莲 ●●的魔法", 9)), seasons.describe(subject(2, "葬送的芙莉莲", 8))]
+    found = seasons.Seasons(tmp_path / "s.json").on_site(shows)
+    assert found[1] is None and found[2]["title"] == "葬送的芙莉莲"
+
+
+def test_season_lists_outlive_a_restart_and_an_outage(tmp_path, monkeypatch):
+    path, lists = tmp_path / "s.json", [[{"id": 1}], [{"id": 2}]]
+    monkeypatch.setattr(seasons, "top_rated", lambda *_: lists.pop(0))
+    assert seasons.Seasons(path).top(2023, 4) == [{"id": 1}]
+    assert seasons.Seasons(path).top(2023, 4) == [{"id": 1}] and len(lists) == 1
+
+    def down(*_):
+        raise d.DownloadError("Bangumi 没有回应")
+
+    monkeypatch.setattr(seasons, "top_rated", down)
+    monkeypatch.setattr(seasons, "KEEP_HOURS", {True: 0, False: 0})
+    assert seasons.Seasons(path).top(2023, 4) == [{"id": 1}]
+    with pytest.raises(d.DownloadError):
+        seasons.Seasons(path).top(2022, 4)
+    path.write_text("broken")
+    with pytest.raises(d.DownloadError):
+        seasons.Seasons(path).top(2023, 4)
+
+
+def test_disk_space(server, monkeypatch):
+    asked = []
+    usage = shutil._ntuple_diskusage(1000, 660, 340)
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: asked.append(p) or usage)
+    status, body = call(server, "GET", "/api/disk")
+    assert status == 200 and json.loads(body) == {"free": 340, "total": 1000}
+    assert asked[0].exists()  # the downloads folder itself is only made with the first download

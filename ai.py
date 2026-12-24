@@ -23,7 +23,8 @@ from urllib.request import Request, urlopen
 
 import download as d
 
-MODEL = d.CONFIG.get("ai_model", "opus")
+MODEL = d.CONFIG.get("ai_model", "claude-sonnet-5-6")
+CLAUDE_EFFORT = d.CONFIG.get("ai_effort", "medium")
 TIMEOUT = 120  # seconds for one answer
 LOCAL = d.CONFIG.get("local_ai", "http://127.0.0.1:8039/v1").rstrip("/")
 OMLX = Path.home() / ".omlx/settings.json"  # where oMLX keeps its own key
@@ -31,8 +32,21 @@ OMLX = Path.home() / ".omlx/settings.json"  # where oMLX keeps its own key
 GENRES = {"奇幻": "魔幻", "搞笑": "爆笑", "喜剧": "爆笑", "悬疑": "推理", "爱情": "恋爱", "机甲": "机战"}
 EFFORT = "off"  # how much a local model thinks before it answers
 CHECK_SECONDS = 8  # for looking its titles up on the site
-VIEWS = {"downloads": "下载", "library": "片库", "profile": "档案", "settings": "设置"}
+VIEWS = {"season": "季度", "downloads": "下载", "library": "片库", "profile": "档案", "settings": "设置"}
 KINDS = list(d.BROWSE_KINDS)
+
+# What the AI may put in the profile, by the user's own setting. The page decides whether
+# to ask first; these lines decide what the model offers.
+_SPOKEN = "只有用户亲口说出长期的喜好（不只是今天的心情）时，才填 remember。"
+RECORD = [
+    "用户不要你记录。remember 一律留空。",
+    _SPOKEN,
+    _SPOKEN,
+    _SPOKEN,
+    "尽量多记。从用户的要求、反应、评价和提到的片子里能看出的口味，都填进 remember，最多 4 条；"
+    "要有依据，不要凭空猜，一次性的条件（比如今晚时间不够）不算口味。"
+    "用户顺口提到自己看过某部片，没要求标记也填 mark。",
+]
 
 SYSTEM = """你是“动漫下载器”里的选片助手。用户在一个视频网站上找片，你帮他挑片、记录看过的、下载和播放。
 用简体中文，像懂行的朋友：具体、简短、不客套、不用表情。
@@ -56,7 +70,7 @@ SYSTEM = """你是“动漫下载器”里的选片助手。用户在一个视�
   genre 写这部片的 1 到 3 个类型词。
   favorite：收藏。download：下载，episodes 写 "1-3,5" 或 "all"。play：播放片库里的，episode 写集名，没说就不填。
   open：打开页面，view 填 favorites、downloads、library、profile 或 settings。
-- remember：用户说出长期的喜好（不只是今天的心情），而档案和这段对话里都还没提过要记时才填。
+- remember：要写进档案的喜好，按<资料>里的“记录要求”填。写的是口味，不是片名。档案里已有的、意思差不多的不要再写。
   text 只写喜好本身，2 到 6 个字，如“治愈”，不要写“喜欢治愈”。
 只是在聊天或做操作时，picks 和 near 留空，界面会保留原来的结果。
 
@@ -118,7 +132,7 @@ ANSWER = _object(
             view={"type": "string", "enum": list(VIEWS)},
         )
     ),
-    remember=_object(["like", "text"], like={"type": "boolean"}, text=TEXT),
+    remember=_list(_object(["like", "text"], like={"type": "boolean"}, text=TEXT)),
 )
 TASTE = _object(
     ["summary", "likes", "dislikes"], summary=TEXT, likes=_list(TEXT), dislikes=_list(TEXT)
@@ -141,7 +155,7 @@ def ask_claude(system, prompt, schema):
     if not claude:
         raise d.DownloadError("没找到 Claude Code。装好并登录后再试，经典版不受影响")
     # No tools, no plugins, no project files, nothing saved: just one question.
-    args = [claude, "-p", "--model", MODEL, "--effort", "low", "--tools", "", "--safe-mode",
+    args = [claude, "-p", "--model", MODEL, "--effort", CLAUDE_EFFORT, "--tools", "", "--safe-mode",
             "--strict-mcp-config", "--no-session-persistence", "--output-format", "json",
             "--system-prompt", system, "--json-schema", json.dumps(schema)]  # fmt: skip
     try:
@@ -391,6 +405,7 @@ class Assistant:
             "<资料>",
             f"今天：{date.today()}。没特别说明时只推荐：{kinds}",
             *self._taste(),
+            f"记录要求：{RECORD[self.settings.values['record']]}",
             f"片库里已下载：{owned or '没有'}",
             "现在的筛选条件：" + ("、".join(body["conditions"]) or "没有"),
             "现在旁边显示的：" + ("、".join(body["shown"]) or "没有"),
@@ -582,7 +597,7 @@ class Assistant:
                     prompt = self._prompt(body, self._pool(body), more=True)
                     answer = self.brain.ask(SYSTEM, prompt, ANSWER)
                     new = [p for p in answer["picks"] if split_season(p["title"])[0] not in told]
-                    answer |= {"picks": new, "near": [], "actions": [], "remember": None}
+                    answer |= {"picks": new, "near": [], "actions": [], "remember": []}
                     answer |= {"conditions": body["conditions"], "lookup": None}
                     self.stage = "正在核对网站上有没有…"
                     return self._resolve(answer, more=True)
@@ -632,10 +647,15 @@ class Assistant:
         if len(answer["picks"]) <= 2 and not more:
             hidden = set()
         picks, near = list(cards(answer["picks"], "reason")), list(cards(answer["near"], "miss"))
-        remember = answer.get("remember")
-        taste = [*self.profile.values["likes"], *self.profile.values["dislikes"]]
-        if remember and remember["text"] in ("", *taste):
-            remember = None
+        known, remember = {*self.profile.values["likes"], *self.profile.values["dislikes"]}, []
+        titles = {plain(s["title"]) for s in wanted} | set(self.profile.values["marks"])
+        for item in answer.get("remember") or []:
+            text = item["text"].strip()[:20]
+            if plain(text) in titles:  # a show is something to rate, not a taste
+                continue
+            if self.settings.values["record"] and text and text not in known:
+                known.add(text)
+                remember.append({"like": item["like"], "text": text})
         return {
             "reply": answer["reply"],
             "conditions": answer["conditions"][:12],
@@ -648,7 +668,7 @@ class Assistant:
                 {**a, "show": found.get(plain(a["title"])) if a.get("title") else None}
                 for a in actions
             ],
-            "remember": remember,
+            "remember": remember[:4],
         }
 
     def portrait(self):

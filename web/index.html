@@ -170,6 +170,9 @@ main { flex: 1; }
 .why { font-size: 15px; line-height: 1.45; }
 
 /* two versions of the page */
+#disk { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 12px; font-weight: 600; color: var(--ink); background: radial-gradient(closest-side, var(--bg) 82%, transparent 84%), conic-gradient(var(--ring, var(--accent)) var(--used), var(--raise) 0); }
+#disk:hover:not(:disabled) { background: radial-gradient(closest-side, var(--panel) 82%, transparent 84%), conic-gradient(var(--ring, var(--accent)) var(--used), var(--raise) 0); }
+#disk.full { --ring: var(--bad); }
 .mode { display: flex; padding: 3px; border-radius: 12px; background: var(--panel); }
 .mode button { height: 38px; padding: 0 14px; border-radius: 9px; background: none; color: var(--soft); }
 .mode button[aria-pressed=true], .mode button[aria-pressed=true]:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
@@ -213,6 +216,25 @@ main { flex: 1; }
 }
 
 /* the user's own record */
+/* seasons */
+.quarters { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 400px), 40%), 1fr)); gap: 44px clamp(24px, 4vw, 64px); }
+.quarters .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.wall .points { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.wall .points .big { font-size: 22px; font-weight: 700; line-height: 1.5; color: var(--ink); }
+#spick select { height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--raise); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.wall .away .art { opacity: .45; }
+.record { display: grid; gap: 10px; max-width: 640px; }
+.record input, .record input:checked { appearance: none; width: 100%; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 0; cursor: pointer; background: linear-gradient(to right, var(--accent) var(--at), var(--raise) var(--at)) center / 100% 8px no-repeat; }
+.record input::after { content: none; }
+.record input::-webkit-slider-thumb { appearance: none; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 4px var(--accent); }
+.record input::-moz-range-thumb { width: 30px; height: 30px; border: 4px solid var(--accent); border-radius: 50%; background: var(--ink); }
+.record .stops { display: flex; font-size: 14px; color: var(--soft); }
+.record .stops span { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; white-space: nowrap; }
+.record .stops span:first-child { flex-grow: .5; justify-content: flex-start; }
+.record .stops span:last-child { flex-grow: .5; justify-content: flex-end; }
+.record .stops .on { color: var(--ink); font-weight: 600; }
+.record p { min-height: 3em; }
 .portrait { background: var(--band); padding-block: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
 .portrait p.say { font: 400 clamp(22px, 2.4vw, 32px)/1.45 var(--title); max-width: 30em; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 32px clamp(28px, 4vw, 64px); padding-block: 32px; }
@@ -249,11 +271,12 @@ footer span { overflow-wrap: anywhere; }
   .pickrow { grid-template-columns: 36px 1fr; gap: 8px; }
   .pickrow > div { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; }
   .pickrow > div.open { flex-wrap: wrap; }
-  nav { gap: 0; }
-  nav button { padding: 0 7px; }
+  nav { gap: 0; flex-wrap: wrap; }
+  nav button { padding: 0 5px; }
   header b { font-size: 22px; }
   nav span { margin-left: 5px; }
   header { column-gap: 8px; }
+  header .row { gap: 8px; }
   .now > div { grid-template-columns: 1fr; }
   .now .art { width: 96px; }
   article .play, article .row { grid-column: 1 / 3; }
@@ -262,7 +285,7 @@ footer span { overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
-<header class="pad"><div class="row"><b><a href="#/search" id="brand" title="回到主页">动漫下载器</a></b><div class="mode" role="group" aria-label="界面版本"><button type="button" id="classic">经典</button><button type="button" id="smart">AI</button></div></div><nav aria-label="主导航" id="nav"></nav></header>
+<header class="pad"><div class="row"><b><a href="#/search" id="brand" title="回到主页">动漫下载器</a></b><div class="mode" role="group" aria-label="界面版本"><button type="button" id="classic">经典</button><button type="button" id="smart">AI</button></div><button type="button" id="disk" hidden></button></div><nav aria-label="主导航" id="nav"></nav></header>
 
 <aside id="chat" aria-label="和 AI 聊天" hidden>
   <div id="log" aria-live="polite"></div>
@@ -281,6 +304,7 @@ footer span { overflow-wrap: anywhere; }
 <main id="profile" hidden>
   <div class="top pad row" style="align-items:baseline"><h1 class="grow">我的档案</h1><div id="tally"></div></div>
   <section class="portrait pad" id="portrait" aria-label="AI 眼中的口味"></section>
+  <section class="pad" style="padding-top:32px" aria-label="AI 记录档案的程度"><h2 style="margin-bottom:14px">AI 往档案里记多少</h2><div id="recorder"></div></section>
   <div class="columns pad" id="stats"></div>
   <div class="pad" id="shelf" style="padding-bottom:56px"></div>
 </main>
@@ -299,6 +323,13 @@ footer span { overflow-wrap: anywhere; }
   <div class="row found pad"><span id="count" role="status"></span><button class="link" id="reset">清除筛选</button></div>
   <div class="pad"><div class="wall" id="grid"></div></div>
   <div class="more pad"><button id="more" hidden></button></div>
+</main>
+
+<main id="season" hidden>
+  <div class="top pad"><h1>季度榜</h1><div class="row" style="gap:12px 20px;margin-top:18px"><div class="chips" id="swhich" role="group" aria-label="榜单"></div><div class="row" id="spick" style="gap:8px"></div></div></div>
+  <div class="pad" id="slist" style="padding-bottom:28px"></div>
+  <div class="more pad"><button type="button" id="earlier">再往前一年</button></div>
+  <p class="soft pad" style="padding-block:8px 48px">评分和人数来自 <a href="https://bgm.tv" target="_blank" rel="noopener noreferrer">Bangumi</a>，满分 10 分。只算 TV 和网络动画；评分人数不到 300 的不上榜，正在播的这一季和片子少的老季度放宽到 100。</p>
 </main>
 
 <main id="show" hidden style="display:flex;flex-direction:column">
@@ -424,7 +455,7 @@ footer span { overflow-wrap: anywhere; }
   let show = null, eps = [], sel = new Set(), searchNo = 0, showNo = 0, timer;
 
   // ---- views ----
-  const SHARED = [['favorites', '收藏'], ['profile', '档案'], ['downloads', '下载'], ['library', '片库'], ['settings', '设置']];
+  const SHARED = [['season', '季度'], ['favorites', '收藏'], ['profile', '档案'], ['downloads', '下载'], ['library', '片库'], ['settings', '设置']];
   const VIEWS = { classic: [['search', '搜索'], ['browse', '分类'], ...SHARED], ai: [['ai', '推荐'], ...SHARED] };
   let mode = saved('mode') === 'ai' ? 'ai' : 'classic';
   const home = () => VIEWS[mode][0][0];
@@ -453,9 +484,9 @@ footer span { overflow-wrap: anywhere; }
     shown = view();
     document.body.classList.remove('news');
     document.body.classList.toggle('home', shown === 'ai');
-    for (const v of ['ai', 'favorites', 'profile', 'search', 'browse', 'watch', 'show', 'downloads', 'library', 'settings']) $(v).hidden = v !== shown;
+    for (const v of ['ai', 'season', 'favorites', 'profile', 'search', 'browse', 'watch', 'show', 'downloads', 'library', 'settings']) $(v).hidden = v !== shown;
     drawNav();
-    scrollTo(0, ['ai', 'favorites', 'profile', 'search', 'browse'].includes(shown) && scrolled[shown] || 0);
+    scrollTo(0, ['ai', 'season', 'favorites', 'profile', 'search', 'browse'].includes(shown) && scrolled[shown] || 0);
     if (shown === 'watch') startWatching(); else $('screen').pause();
     if (shown === 'library') { picking = {}; drawLibrary(); }
     if (shown === 'search') drawHome();
@@ -463,6 +494,7 @@ footer span { overflow-wrap: anywhere; }
     if (shown === 'profile') drawProfile();
     if (shown === 'favorites') drawFavorites();
     if (shown === 'browse' && !filter) startBrowse();
+    if (shown === 'season') drawSeason();
     if (shown === 'settings') drawSettings();
     if (shown === 'show') loadEpisodes(!eps.length);
   };
@@ -623,6 +655,122 @@ footer span { overflow-wrap: anywhere; }
   $('more').onclick = () => loadBrowse(page + 1);
   $('reset').onclick = () => { filter = { kind: filter.kind, sort: filter.sort }; setFilter('genre', ''); };
 
+  // ---- how much the AI writes into the profile ----
+  const RECORD = [
+    ['不记', 'AI 什么都不写进档案。你让它标记时，它只给一个按钮，你点了才记。'],
+    ['先问我', '看过、评分、收藏和喜好，每次都先问你。'],
+    ['明说才记', '你说看过、打分或收藏，就直接记。喜好先问你。'],
+    ['主动记', '你说出口的长期喜好也直接记，不再问。记了什么会告诉你，可以撤销。'],
+    ['尽量都记', '还会从你的要求和反应里推断口味，顺口提到看过的片子也会标上。可能记错，都可以撤销。'],
+  ];
+  const recorder = () => {
+    const bar = el('input', { type: 'range', min: 0, max: RECORD.length - 1, step: 1, value: prefs.record, ariaLabel: 'AI 往档案里记多少' });
+    const stops = el('div', { className: 'stops', ariaHidden: 'true' }, ...RECORD.map(([name]) => el('span', {}, name))), text = el('p', { className: 'soft' });
+    const show = () => {
+      const [name, about] = RECORD[bar.value];
+      bar.style.setProperty('--at', bar.value / (RECORD.length - 1) * 100 + '%');
+      bar.setAttribute('aria-valuetext', name);
+      [...stops.children].forEach((s, i) => (s.className = i === +bar.value ? 'on' : ''));
+      text.textContent = `${about}你自己点的星星、收藏和喜好不受影响。`;
+    };
+    bar.oninput = show;
+    bar.onchange = async () => {
+      try { ({ values: prefs } = await api('settings', { record: +bar.value })); say(`已改成“${RECORD[prefs.record][0]}”`); }
+      catch (e) { bar.value = prefs.record; show(); say(e.message); }
+    };
+    show();
+    return el('div', { className: 'record' }, bar, stops, text);
+  };
+
+  // ---- the best rated of each season ----
+  const QUARTERS = ['', '冬季', '春季', '夏季', '秋季'], MONTHS = ['', '1 月', '4 月', '7 月', '10 月'];
+  let seasonKey = '', seasonNo = 0, quarter = null, oldest = 0;  // quarter: [year, 1-4], or null for the top threes
+  const seasonName = ([y, q]) => `${y} 年${QUARTERS[q]}`;
+  const later = ([a, b], [c, e]) => a > c || (a === c && b > e);
+  /** One entry: first what Bangumi says, then what the site has, once that is known. */
+  const ranked = (s, i, site, withMarks) => {
+    const score = el('span', { className: 'points' }, el('span', { className: 'big' }, s.score.toFixed(1)), el('span', { className: 'soft' }, `${s.votes.toLocaleString()} 人评`));
+    const note = site === undefined ? '正在酷播上找…' : !site ? '酷播上没找到，点开去网站搜' : site.have ? '已下载过' : site.status;
+    const img = art(s.image);
+    const show = site && { ...site, image: s.image || site.image };
+    const open = (all) => show ? choose(show, img, all) : site === null ? window.open(`${info.site}/search/${encodeURIComponent(s.title)}`, '_blank', 'noopener') : say('还在酷播上找，稍等一下');
+    return el('div', { className: 'card' + (site === null ? ' away' : '') },
+      el('button', { type: 'button', className: 'open', onclick: () => open() }, img, el('span', { className: 'rank', ariaLabel: `第 ${i + 1} 名` }, i + 1), el('b', {}, s.title), score, el('span', { className: 'soft' }, note)),
+      withMarks && show ? marks(show, { download: () => open(!site.have) }) : '');
+  };
+  /** Fill a box with one season's shows; the second request adds where to watch them. */
+  const fillSeason = async (box, [year, q], top, no) => {
+    const ask = new URLSearchParams({ year, quarter: q, top });
+    const ghosts = () => box.replaceChildren(...Array.from({ length: Math.min(top, 12) }, () => el('i', { className: 'ghost' })));
+    const failed = (e) => box.replaceChildren(el('div', { style: 'grid-column:1/-1' }, el('p', { className: 'bad' }, e.message), el('br'), el('button', { type: 'button', onclick: () => fillSeason(box, [year, q], top, no) }, '再试一次')));
+    ghosts();
+    let shows;
+    try { shows = await api('season?' + ask); } catch (e) { return no === seasonNo && failed(e); }
+    if (no !== seasonNo) return;
+    if (!shows.length) return box.replaceChildren(el('p', { className: 'soft', style: 'grid-column:1/-1' }, '这一季还没有足够多人评分的片子。'));
+    const full = top > 3;
+    let cards = shows.map((s, i) => ranked(s, i, undefined, full));
+    box.replaceChildren(...cards);
+    for (let tries = 0, left = shows; left.length && tries < 3; tries++) {
+      let found;
+      try { found = await api('season/site?' + ask); } catch { break; }
+      if (no !== seasonNo) return;
+      left = left.filter((s) => {
+        if (!(s.id in found)) return true;
+        const i = shows.indexOf(s), card = ranked(s, i, found[s.id], full), focus = cards[i].contains(document.activeElement);
+        cards[i].replaceWith(card); cards[i] = card;
+        if (focus) card.querySelector('.open').focus({ preventScroll: true });
+        return false;
+      });
+      if (!left.length) return;
+    }
+    // The site did not answer for these: leave them as something to look up there.
+    cards.forEach((c, i) => { if (c.textContent.includes('正在酷播上找…')) c.replaceWith(ranked(shows[i], i, null, full)); });
+  };
+  const quartersOf = (year) => [4, 3, 2, 1].map((q) => [year, q]).filter((x) => !later(x, info.season));
+  const addYear = (year, no) => {
+    const grid = $('slist').querySelector('.quarters');
+    for (const x of quartersOf(year)) {
+      const box = el('div', { className: 'wall three' });
+      grid.append(el('section', { ariaLabel: seasonName(x) }, el('div', { className: 'head' }, el('h2', {}, seasonName(x)), el('button', { type: 'button', className: 'link', ariaLabel: `${seasonName(x)}整季排名`, onclick: () => openSeason(x) }, '看整季')), box));
+      fillSeason(box, x, 3, no);
+    }
+    oldest = year;
+    $('earlier').hidden = year <= info.firstYear;
+  };
+  const openSeason = (x) => { quarter = x; drawSeason(); scrollTo(0, 0); };
+  const drawSeason = () => {
+    if (!info.season || !prefs) return;
+    // Coming back from a show must not redraw (and lose the scroll position) for nothing.
+    const key = JSON.stringify([quarter, prefs.regions, state.items.filter((i) => i.status === 'done').length, Math.floor(Date.now() / 36e5)]);
+    if (key === seasonKey) return;
+    seasonKey = key;
+    const no = ++seasonNo, focus = $('season').contains(document.activeElement) && document.activeElement.dataset.opt;
+    $('swhich').replaceChildren(choice('每季前三', !quarter, () => openSeason(null), 'three'), choice('整季排名', !!quarter, () => openSeason(quarter || info.season), 'whole'));
+    $('spick').replaceChildren();
+    if (quarter) {
+      const [year, q] = quarter, now = info.season[0];
+      const years = el('select', { ariaLabel: '年份', onchange: (e) => { const y = +e.target.value; openSeason(later([y, q], info.season) ? info.season : [y, q]); } },
+        ...Array.from({ length: now - info.firstYear + 1 }, (_, i) => el('option', { value: now - i, selected: now - i === year }, `${now - i} 年`)));
+      years.dataset.opt = 'year';
+      $('spick').append(years, el('div', { className: 'chips', role: 'group', ariaLabel: '季度' }, ...[1, 2, 3, 4].map((n) => {
+        const b = choice(`${QUARTERS[n]} ${MONTHS[n]}`, n === q, () => openSeason([year, n]), 'q' + n);
+        b.disabled = later([year, n], info.season);
+        return b;
+      })));
+      const box = el('div', { className: 'wall' });
+      $('slist').replaceChildren(el('h2', { style: 'margin-bottom:18px' }, `${seasonName(quarter)}评分最高`), box);
+      $('earlier').hidden = true;
+      fillSeason(box, quarter, 30, no);
+    } else {
+      $('slist').replaceChildren(el('div', { className: 'quarters' }));
+      addYear(info.season[0], no);
+      if (info.season[1] < 3) addYear(info.season[0] - 1, no);  // early in the year there is little to show
+    }
+    if (focus) $('season').querySelector(`[data-opt="${focus}"]`)?.focus({ preventScroll: true });
+  };
+  $('earlier').onclick = () => addYear(oldest - 1, seasonNo);
+
   // ---- settings ----
   const save = tried(async (change) => {
     ({ values: prefs } = await api('settings', change));
@@ -651,6 +799,7 @@ footer span { overflow-wrap: anywhere; }
       row('首页显示哪些榜单', '热播榜是网站的前 10 名。', chips('lists', (l) => LISTS[l])),
       row('隐藏已下载的片子', '片库里有的，不再推荐。', toggle('hideOwned', '隐藏已下载的片子')),
       row('隐藏看过的片子', '标记过“看过”的，不再推荐。AI 版本来就不会推荐看过的。', toggle('hideSeen', '隐藏看过的片子')),
+      row('AI 往档案里记多少', '聊天时，AI 能把多少东西写进你的档案。', recorder()),
       row('搜索也按类型筛选', '搜索结果只显示上面选中的类型。', toggle('searchKinds', '搜索也按类型筛选')));
     if (focus) $('options').querySelector(`[data-opt="${focus}"]`)?.focus();
   };
@@ -703,8 +852,8 @@ footer span { overflow-wrap: anywhere; }
     $('meta').textContent = about(s);
     $('range').value = '';
     $('showmarks').replaceChildren(marks(s, { wide: true }));
-    origin = ['browse', 'profile', 'library'].includes(view()) ? view() : home();
-    $('back').textContent = { ai: '返回推荐', browse: '返回分类', profile: '返回档案', library: '返回片库' }[origin] || ($('q').value.trim() ? '返回搜索结果' : '返回首页');
+    origin = ['browse', 'season', 'profile', 'library'].includes(view()) ? view() : home();
+    $('back').textContent = { ai: '返回推荐', browse: '返回分类', season: '返回季度榜', profile: '返回档案', library: '返回片库' }[origin] || ($('q').value.trim() ? '返回搜索结果' : '返回首页');
     setArt($('art'), s.image);
     drawEpisodes();
     const open = () => { if (from) from.style.viewTransitionName = ''; go('show'); route(); $('title').focus({ preventScroll: true }); };
@@ -843,6 +992,7 @@ footer span { overflow-wrap: anywhere; }
     const before = state.items.filter((i) => i.status === 'done').length;
     seen = text; state = next;
     drawNav(); drawDownloads();
+    if (state.items.filter((i) => i.status === 'done').length !== before) drawDisk();
     if (view() === 'library' && state.items.filter((i) => i.status === 'done').length !== before) drawLibrary();
   };
   const poll = async () => {
@@ -851,6 +1001,23 @@ footer span { overflow-wrap: anywhere; }
     try { apply(await api('state')); if (state.items.some((i) => i.status === 'active')) wait = 500; } catch { /* shown when the user acts */ }
     timer = setTimeout(poll, wait);
   };
+
+  // ---- how full the disk is ----
+  let diskTimer, room = '';
+  const drawDisk = async () => {
+    clearTimeout(diskTimer);
+    diskTimer = setTimeout(drawDisk, 20000);
+    let r;
+    try { r = await api('disk'); } catch { return; }  // keep the last number
+    const used = Math.round((1 - r.free / r.total) * 100), b = $('disk');
+    room = `硬盘已用 ${used}%，还剩 ${size(r.free)}，共 ${size(r.total)}`;
+    b.textContent = used + '%'; b.title = b.ariaLabel = room;
+    b.style.setProperty('--used', used + '%');
+    b.classList.toggle('full', used > 90);
+    b.hidden = false;
+  };
+  $('disk').onclick = async () => { await drawDisk(); say(room); };
+  drawDisk();
 
   // ---- watching ----
   // {show: {episode: [seconds watched, length]}} so a film or episode resumes where it stopped.
@@ -1003,10 +1170,17 @@ footer span { overflow-wrap: anywhere; }
   })(); };
   const keepTalk = () => { talk.msgs = talk.msgs.slice(-40); keep('talk', talk); };
   const answer = (m, text) => { delete m.do; if (text) m.after = text; keepTalk(); drawLog(); };
+  /** Write likes and dislikes into the profile; like: null takes one out. */
+  const learn = async (items) => {
+    for (const { text, like } of items) profile = await api('taste', { text, like });
+    if (view() === 'profile') drawProfile();
+  };
   const drawLog = () => {
     const button = (label, onclick, main) => el('button', { type: 'button', className: main ? 'main' : '', onclick }, label);
     const offers = {
-      remember: (m) => [button('记住', tried(async () => { profile = await api('taste', { text: m.do.text, like: m.do.like }); answer(m, '记住了，档案里可以改。'); if (view() === 'profile') drawProfile(); }), true), button('只这一次', () => answer(m, '好，不记。'))],
+      remember: (m) => [button('记住', tried(async () => { await learn(m.do.items || [m.do]); answer(m, '记住了，档案里可以改。'); }), true), button('只这一次', () => answer(m, '好，不记。'))],
+      forget: (m) => [button('撤销', tried(async () => { await learn(m.do.items); answer(m, '已撤销。'); }))],
+      write: (m) => [button(m.do.label, tried(async () => { await mark(m.do.show, m.do.change); answer(m, '记好了。'); }), true), button('不用', () => answer(m, '好，没有记。'))],
       undo: (m) => [button('撤销', tried(async () => { await mark(m.do.show, m.do.back); answer(m, '已撤销。'); }))],
       download: (m) => [button('加进下载', tried(() => downloadFrom(m)), true), button('不用了', () => answer(m, '好，没有下载。'))],
       retry: (m) => [button('再试一次', () => { talk.msgs.splice(talk.msgs.indexOf(m) - 1, 2); ask(m.do.text); })],
@@ -1046,12 +1220,15 @@ footer span { overflow-wrap: anywhere; }
     }
     if (a.type === 'mark') {
       const it = { ...(s || { title: a.title }), genre: s?.genre || a.genre || '' }, { seen = false, stars = 0, skip = false } = markOf(it.title);
-      await mark(it, a.stars ? { stars: a.stars } : { seen: true });
+      const change = a.stars ? { stars: a.stars } : { seen: true };
+      if (prefs.record < 2) return tell(`${prefs.record ? '' : '现在设为不记录。'}要把《${it.title}》标记为看过${a.stars ? `、${a.stars} 星` : ''}吗？`, { type: 'write', show: it, change, label: '标记' });
+      await mark(it, change);
       return tell(`已标记《${it.title}》：看过${a.stars ? `，${a.stars} 星` : ''}。`, { type: 'undo', show: it, back: { seen: !!seen, ...(seen ? { stars: stars || 0 } : {}), skip: !!skip } });
     }
     if (!s) return tell(`网站上没找到《${a.title}》。`);
     if (a.type === 'favorite') {
       if (markOf(s.title).fav) return tell(`《${s.title}》已经在收藏里了。`);
+      if (prefs.record < 2) return tell(`${prefs.record ? '' : '现在设为不记录。'}要收藏《${s.title}》吗？`, { type: 'write', show: s, change: { fav: true }, label: '收藏' });
       const back = { fav: false, skip: !!markOf(s.title).skip };
       await mark(s, { fav: true });
       return tell(`已收藏《${s.title}》。`, { type: 'undo', show: s, back });
@@ -1071,7 +1248,15 @@ footer span { overflow-wrap: anywhere; }
       talk.msgs.push({ who: 'ai', text: r.reply });
       if (r.asked) { Object.assign(talk, { conditions: r.conditions, picks: r.picks, near: r.near, missing: r.missing, unchecked: r.unchecked, asked: true }); scrolled.ai = 0; if (view() === 'ai') { drawAi(); scrollTo(0, 0); } else if (!r.actions.length) go('ai'); }
       for (const a of r.actions) await perform(a);
-      if (r.remember) talk.msgs.push({ who: 'ai', text: `“${r.remember.like ? '喜欢' : '不喜欢'}${r.remember.text}”要记进你的档案吗？`, do: { type: 'remember', ...r.remember } });
+      if (r.remember.length) {
+        const words = [[true, '喜欢'], [false, '不喜欢']].map(([like, label]) => [label, r.remember.filter((x) => x.like === like).map((x) => x.text).join('、')]).filter(([, t]) => t).map(([label, t]) => label + t).join('，');
+        if (prefs.record < 3) talk.msgs.push({ who: 'ai', text: `“${words}”要记进你的档案吗？`, do: { type: 'remember', items: r.remember } });
+        else {
+          const before = r.remember.map(({ text }) => ({ text, like: profile.likes.includes(text) ? true : profile.dislikes.includes(text) ? false : null }));
+          await learn(r.remember);
+          talk.msgs.push({ who: 'ai', text: `已记进档案：${words}。`, do: { type: 'forget', items: before } });
+        }
+      }
     } catch (e) {
       if (talk === from) talk.msgs.push({ who: 'ai', text: `${e.message}。`, do: { type: 'retry', text } });
       if (talk === from && /密钥/.test(e.message)) $('keyform').hidden = false;
@@ -1244,6 +1429,7 @@ footer span { overflow-wrap: anywhere; }
     return el('div', {}, el('h2', {}, title), ...rows.map(([label, n]) => { const bar = el('i'); bar.style.width = n / most * 100 + '%'; if (!n) bar.style.visibility = 'hidden'; return el('div', { className: 'meter' }, el('span', {}, label), el('div', { style: 'display:flex' }, bar), el('span', {}, n)); }));
   };
   const drawProfile = () => {
+    if (prefs && !$('recorder').contains(document.activeElement)) $('recorder').replaceChildren(recorder());
     const all = Object.values(profile.marks), seen = all.filter((m) => m.seen).sort((a, b) => (b.stars || 0) - (a.stars || 0) || b.at - a.at), rated = seen.filter((m) => m.stars), skipped = all.filter((m) => m.skip), p = profile.portrait;
     $('tally').textContent = seen.length ? `看过 ${seen.length} 部` + (rated.length ? `，平均 ${(rated.reduce((n, m) => n + m.stars, 0) / rated.length).toFixed(1)} 星` : '') : '';
     const write = el('button', { type: 'button', className: p?.fresh ? '' : 'main', disabled: seen.length < 3 || !canAsk() || writing, onclick: portrait }, writing ? '正在写，要十几秒…' : p ? '重新写一份' : '让 AI 写我的口味');

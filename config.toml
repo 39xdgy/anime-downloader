@@ -1,8 +1,9 @@
 # The site changes its name and domain now and then; this is the only place to update.
 domain = "kubb.tv"
 
-# AI 版用的 Claude 模型："opus" 更懂片，"sonnet" 更快更省
-ai_model = "opus"
+# AI 版用的 Claude 模型，和它想多久（low、medium、high，越高越慢）
+ai_model = "claude-sonnet-5-6"
+ai_effort = "medium"
 
 # 本机模型的地址（oMLX、LM Studio 等 OpenAI 格式的服务）
 local_ai = "http://127.0.0.1:8039/v1"
