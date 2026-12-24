@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import ai
 import download as d
 
 INDEX = d.ROOT / "web" / "index.html"
@@ -35,12 +36,19 @@ DEFAULTS = {
     "regions": CHOICES["regions"],
     "lists": CHOICES["lists"],
     "hideOwned": False,
+    "hideSeen": False,
     "searchKinds": False,
 }
 
 
 class Cancelled(Exception):
     pass
+
+
+def write_json(path, values):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(values, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(path)
 
 
 def fetch_episodes(show_key):
@@ -91,19 +99,117 @@ class Settings:
     def update(self, changes):
         with self._lock:
             values = self._checked(changes)
-            temp = self.path.with_suffix(".tmp")
-            temp.write_text(json.dumps(values, ensure_ascii=False, indent=2), encoding="utf-8")
-            temp.replace(self.path)
+            write_json(self.path, values)
             self.values = values
 
     def reply(self):
         return {"values": self.values, "choices": CHOICES}
 
 
+class Profile:
+    """What the user has watched, how they rated it, and what they like."""
+
+    ABOUT = ("title", "key", "kind", "genre", "year", "region", "image", "status")
+
+    def __init__(self, path):
+        self.path = path
+        self._lock = threading.Lock()
+        self.values = {"marks": {}, "likes": [], "dislikes": [], "portrait": None, "home": None}
+        if path.exists():
+            try:
+                self.values |= json.loads(path.read_text(encoding="utf-8"))
+            except (TypeError, ValueError):
+                # Hand-made data: set a damaged file aside instead of writing over it.
+                path.replace(path.with_suffix(".broken.json"))
+
+    def _save(self, **changes):
+        values = {**self.values, **changes}
+        write_json(self.path, values)
+        self.values = values
+
+    def version(self):
+        """Changes whenever a rating does, so the page knows the portrait is out of date."""
+        marks = self.values["marks"].values()
+        return sorted([m["title"], m.get("stars") or 0] for m in marks if m.get("seen"))
+
+    def mark(self, show, known, **change):
+        """Set seen, stars (1-5, or 0 for none), fav or skip on one show."""
+        name = ai.plain(str(show["title"]))
+        if not name or not change:
+            raise ValueError("nothing to mark")
+        with self._lock:
+            marks = dict(self.values["marks"])
+            old = marks.get(name, {})
+            about = {
+                k: str(show.get(k) or old.get(k) or known.get(name, {}).get(k) or "")
+                for k in self.ABOUT
+            }
+            state = {k: old.get(k) for k in ("seen", "stars", "skip", "fav")}
+            for field, value in change.items():
+                if field == "stars":
+                    if type(value) is not int or not 0 <= value <= 5:
+                        raise ValueError("bad stars")
+                    state["stars"] = value or None
+                    state["seen"] = state["seen"] or bool(value)
+                elif field in ("seen", "skip") and isinstance(value, bool):
+                    state[field] = value
+                elif field == "fav" and isinstance(value, bool):
+                    state["fav"] = (state["fav"] or time.time()) if value else None
+                else:
+                    raise ValueError(field)
+            if not state["seen"]:
+                state["stars"] = None
+            elif "skip" not in change:
+                state["skip"] = False
+            if change.get("fav"):
+                state["skip"] = False
+            elif change.get("skip"):
+                state["fav"] = None
+            if state["seen"] or state["skip"] or state["fav"]:
+                marks[name] = {**about, **state, "at": old.get("at") or time.time()}
+            else:
+                marks.pop(name, None)
+            self._save(marks=marks)
+
+    def taste(self, text, like):
+        """like: True, False, or None to forget it."""
+        text = str(text).strip()[:20]
+        if not text or like not in (True, False, None):
+            raise ValueError("bad taste")
+        with self._lock:
+            lists = {k: [t for t in self.values[k] if t != text] for k in ("likes", "dislikes")}
+            if like is not None:
+                lists["likes" if like else "dislikes"].append(text)
+            self._save(**lists)
+
+    def set_portrait(self, portrait):
+        with self._lock:
+            self._save(portrait=portrait)
+
+    def tastes(self):
+        """Everything recommendations depend on, as a list to compare with an earlier one."""
+        marks = [
+            [m["title"], m.get("stars") or 0, bool(m.get("fav")), bool(m.get("skip"))]
+            for m in self.values["marks"].values()
+        ]
+        return sorted(marks) + [[k, t] for k in ("likes", "dislikes") for t in self.values[k]]
+
+    def set_home(self, home):
+        with self._lock:
+            self._save(home=home)
+
+    def reply(self):
+        portrait = self.values["portrait"]
+        fresh = bool(portrait) and portrait["marks"] == self.version()
+        values = {k: v for k, v in self.values.items() if k != "home"}
+        return {**values, "portrait": portrait and {**portrait, "fresh": fresh}}
+
+
 class SiteLists:
     """Recommendations and category pages, each fetched at most once every few hours."""
 
-    def __init__(self):
+    def __init__(self, output, profile):
+        self.output, self.profile = output, profile
         self._cache = {}
         self._genres = {}
         self._lock = threading.Lock()
@@ -116,7 +222,27 @@ class SiteLists:
                 self._cache[name] = (time.time(), value)
             return value
 
-    def browse(self, wanted, output):
+    def known(self):
+        """{plain title: show} for everything fetched so far, best described first."""
+        found = {}
+        for name, (_, value) in list(self._cache.items()):
+            lists = [value["shows"]] if "shows" in value else value.values()
+            for show in (s for shows in lists for s in shows):
+                old = found.get(ai.plain(show["title"]))
+                if not old or (not old.get("image") and show.get("image")):
+                    found[ai.plain(show["title"])] = show
+        return found
+
+    def owned(self, shows):
+        have = {s["title"] for s in library(self.output)}
+        return [{**s, "have": d.safe_name(s["title"]) in have} for s in shows]
+
+    def genres(self, kind):
+        if kind not in self._genres:
+            self.browse({"kind": kind, "page": 1})
+        return self._genres.get(kind, [])
+
+    def browse(self, wanted):
         kind = wanted["kind"]
 
         def load():
@@ -126,14 +252,13 @@ class SiteLists:
             return page
 
         page = self._cached(json.dumps(wanted, sort_keys=True), load)
-        owned = {s["title"] for s in library(output)}
         return {
             "total": page["total"],
             "genres": self._genres.get(kind, []),
-            "shows": [{**s, "have": d.safe_name(s["title"]) in owned} for s in page["shows"]],
+            "shows": self.owned(page["shows"]),
         }
 
-    def recommend(self, kind, settings, output):
+    def recommend(self, kind, settings):
         """The lists the user wants to see for one kind, filtered by their settings."""
         wanted, found, problem = settings["lists"], {}, None
         try:
@@ -149,16 +274,24 @@ class SiteLists:
         if problem and not found:
             raise problem
         posters = {s["key"]: s["image"] for shows in found.values() for s in shows if s["image"]}
-        owned = {s["title"] for s in library(output)}
+        marks = self.profile.values["marks"]
+
+        def hidden(show):
+            mark = marks.get(ai.plain(show["title"]), {})
+            return (
+                region_of(show["region"]) not in settings["regions"]
+                or (settings["hideOwned"] and show["have"])
+                or (settings["hideSeen"] and mark.get("seen"))
+                or mark.get("skip")
+            )
+
         result = {}
         for name in wanted:
             shows = [
-                {**s, "image": posters.get(s["key"], ""), "have": d.safe_name(s["title"]) in owned,
-                 "rank": i}
-                for i, s in enumerate(found.get(name, []), 1)
-                if region_of(s["region"]) in settings["regions"]
-            ]  # fmt: skip
-            result[name] = [s for s in shows if not (settings["hideOwned"] and s["have"])]
+                {**s, "image": posters.get(s["key"], ""), "rank": i}
+                for i, s in enumerate(self.owned(found.get(name, [])), 1)
+            ]
+            result[name] = [s for s in shows if not hidden(s)]
         return result
 
 
@@ -221,6 +354,27 @@ class Queue:
         with self._changed:
             self.items = [i for i in self.items if i["status"] != "done"]
 
+    def delete(self, title, names):
+        """Move downloaded episodes to the Trash, and forget them in the list."""
+        folder = d.episode_path(self.output, title, "").parent
+        show = next((s for s in library(self.output) if s["title"] == folder.name), None)
+        names = {d.safe_name(n) for n in names}
+        if not names or not show or not names <= set(show["episodes"]):
+            raise d.DownloadError("文件不在了，可能已经删除")
+        files = [d.episode_path(self.output, title, n) for n in sorted(names)]
+        with self._changed:
+            busy = any(
+                d.safe_name(i["show"]) == folder.name and i["status"] in ("wait", "active", "cancel")
+                for i in self.items
+            )
+            others = {f for f in folder.iterdir() if f.name != ".DS_Store"} - set(files)
+            trash([folder] if not others and not busy else files)
+            self.items = [
+                i for i in self.items
+                if i["status"] != "done" or d.safe_name(i["show"]) != folder.name
+                or d.safe_name(i["name"]) not in names
+            ]  # fmt: skip
+
     def _next(self):
         with self._changed:
             while True:
@@ -257,6 +411,14 @@ class Queue:
                 item.update(result)
             else:
                 self.items.remove(item)
+
+
+def trash(paths):
+    """Never deletes for good: the user can take things back out of the Trash."""
+    try:
+        subprocess.run(["/usr/bin/trash", *map(str, paths)], check=True, capture_output=True)
+    except (OSError, subprocess.CalledProcessError):
+        raise d.DownloadError("没能移到废纸篓，文件没有删除") from None
 
 
 def library(output):
@@ -314,7 +476,7 @@ def byte_range(header, size):
 
 
 class Handler(BaseHTTPRequestHandler):
-    queue = settings = lists = None  # set by make_server
+    queue = settings = lists = profile = brain = assistant = None  # set by make_server
 
     def _allowed(self):
         """Only this page may talk to the server, not other sites in the browser."""
@@ -403,7 +565,7 @@ class Handler(BaseHTTPRequestHandler):
                 "site": d.SITE, "domain": d.DOMAIN, "folder": str(output),
                 "kinds": list(d.BROWSE_KINDS), "filters": {k: list(v) for k, v in d.FILTERS.items()},
             },
-            "/api/browse": lambda: self.lists.browse(valid_browse(query), output),
+            "/api/browse": lambda: self.lists.browse(valid_browse(query)),
             "/api/search": lambda: d.search(query["q"]),
             "/api/episodes": lambda: [
                 {**e, "number": d.episode_number(e["name"]),
@@ -414,8 +576,13 @@ class Handler(BaseHTTPRequestHandler):
             "/api/library": lambda: library(output),
             "/api/settings": self.settings.reply,
             "/api/recommend": lambda: self.lists.recommend(
-                valid_kind(query["kind"]), self.settings.values, output
+                valid_kind(query["kind"]), self.settings.values
             ),
+            "/api/profile": self.profile.reply,
+            "/api/brain": self.brain.reply,
+            "/api/home": self.assistant.home,
+            "/api/home/genres": lambda: self.assistant.by_genre(int(query["page"])),
+            "/api/ai": lambda: {"stage": self.assistant.stage},
         }  # fmt: skip
         if url.path not in routes:
             return self._send(404, {"error": "not found"})
@@ -438,6 +605,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.queue.pause(bool(body["paused"]))
             elif self.path == "/api/remove":
                 self.queue.remove(body["id"])
+            elif self.path == "/api/delete":
+                self.queue.delete(str(body["title"]), [str(n) for n in body["episodes"]])
             elif self.path == "/api/retry":
                 self.queue.retry(body["id"])
             elif self.path == "/api/clear":
@@ -445,6 +614,28 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/settings":
                 self.settings.update(body)
                 return self.settings.reply()
+            elif self.path == "/api/mark":
+                change = {k: body[k] for k in ("seen", "stars", "skip", "fav") if k in body}
+                self.profile.mark(body["show"], self.lists.known(), **change)
+                return self.profile.reply()
+            elif self.path == "/api/taste":
+                self.profile.taste(body["text"], body["like"])
+                return self.profile.reply()
+            elif self.path == "/api/portrait":
+                self.assistant.portrait()
+                return self.profile.reply()
+            elif self.path == "/api/brain":
+                if "key" in body:
+                    self.brain.connect(body["key"])
+                else:
+                    self.brain.choose(body["use"], body.get("model"))
+                return self.brain.reply()
+            elif self.path == "/api/ai":
+                return self.assistant.reply(body)
+            elif self.path == "/api/home":
+                return self.assistant.pick_home(
+                    body["mode"], [str(t)[:80] for t in body.get("told", [])]
+                )
             elif self.path == "/api/open":
                 self._show_folder(str(body["title"]))
             else:
@@ -463,12 +654,19 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(output, port, settings_path=d.ROOT / "settings.json"):
+def make_server(output, port, folder=d.ROOT):
+    """folder holds the user's own files: settings.json, profile.json and ai.json."""
     queue = Queue(output)
+    settings, profile = Settings(folder / "settings.json"), Profile(folder / "profile.json")
+    lists = SiteLists(output, profile)
+    brain = ai.Brain(folder / "ai.json")
     parts = {
         "queue": queue,
-        "settings": Settings(settings_path),
-        "lists": SiteLists(),
+        "settings": settings,
+        "profile": profile,
+        "lists": lists,
+        "brain": brain,
+        "assistant": ai.Assistant(brain, lists, profile, settings, lambda: library(output)),
     }
     handler = type("BoundHandler", (Handler,), parts)
     return ThreadingHTTPServer(("127.0.0.1", port), handler), queue

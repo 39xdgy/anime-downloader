@@ -18,7 +18,8 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).parent
-DOMAIN = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8"))["domain"]
+CONFIG = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8"))
+DOMAIN = CONFIG["domain"]
 SITE = f"https://www.{DOMAIN}"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "

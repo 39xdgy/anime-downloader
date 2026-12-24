@@ -224,7 +224,12 @@ __marimo__/
 
 # Local only: preferences, old API captures and downloaded video
 settings.json
+profile.json
+profile.broken.json
 settings.tmp
+profile.tmp
+ai.json
+ai.tmp
 reference/
 downloads/
 *.ts

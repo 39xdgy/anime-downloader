@@ -48,6 +48,7 @@ input::placeholder { color: oklch(.72 .03 var(--h)); }
 
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; padding-block: 14px; }
 header b { font: 400 26px/1 var(--title); }
+header a { text-decoration: none; }
 nav { display: flex; gap: 4px; }
 nav button { background: none; color: var(--soft); }
 nav button[aria-current], nav button[aria-current]:hover:not(:disabled) { background: var(--raise); color: var(--ink); }
@@ -63,9 +64,9 @@ main { flex: 1; }
 .under { margin: 14px 4px 32px; }
 .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(44%, 176px), 1fr)); gap: 28px 22px; transition: opacity .2s; }
 .wall.wait { opacity: .4; }
-.wall button, .strip button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; height: auto; padding: 0; background: none; border-radius: 8px; text-align: left; white-space: normal; font-weight: 400; }
-.wall button:hover:not(:disabled), .strip button:hover:not(:disabled) { background: none; }
-.wall button:hover .art, .strip button:hover .art { box-shadow: 0 0 0 4px var(--accent); }
+.wall .open, .strip .open { width: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; height: auto; padding: 0; background: none; border-radius: 8px; text-align: left; white-space: normal; font-weight: 400; }
+.wall .open:hover:not(:disabled), .strip .open:hover:not(:disabled) { background: none; }
+.open:hover .art { box-shadow: 0 0 0 4px var(--accent); }
 .wall b, .strip b { display: block; margin-top: 12px; line-height: 1.35; font-weight: 600; }
 #home section { margin-top: 44px; }
 #home section:first-of-type { margin-top: 0; }
@@ -97,7 +98,7 @@ main { flex: 1; }
 .under-screen .grow { flex-basis: 170px; }
 .under-screen h1 { font-size: clamp(28px, 3.4vw, 44px); }
 .play button { position: relative; }
-.play button[aria-current] { background: var(--accent); color: var(--on-accent); }
+.play button[aria-current], .play button[aria-pressed=true], .play button[aria-pressed=true]:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
 .play button i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); }
 .play button[aria-current] i { background: var(--on-accent); }
 
@@ -114,11 +115,11 @@ main { flex: 1; }
 
 /* one show: the poster hangs off a band of its own colour */
 #show { padding-bottom: 0; }
-.stage { flex: 1; display: grid; grid-template: auto 1fr / clamp(190px, 21vw, 270px) 1fr; column-gap: clamp(24px, 4vw, 56px); background: linear-gradient(var(--band), var(--band)) top / 100% var(--band-h, 230px) no-repeat; }
+.stage { flex: 1; display: grid; grid-template: auto 1fr / clamp(190px, 21vw, 270px) 1fr; column-gap: clamp(24px, 4vw, 56px); background: linear-gradient(var(--band), var(--band)) top / 100% var(--band-h, 286px) no-repeat; }
 .stage > .art { grid-row: 1 / 3; align-self: start; margin-top: 32px; view-transition-name: poster; }
-.name { min-height: 230px; padding-block: 24px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; }
+.name { min-height: 286px; padding-block: 24px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; }
 .name .soft { font-size: 16px; color: var(--ink); }
-.name button { align-self: flex-start; margin: 0 0 auto -8px; }
+.name > button { align-self: flex-start; margin: 0 0 auto -8px; }
 .body { padding-block: 26px 32px; display: flex; flex-direction: column; gap: 16px; }
 .eps { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
 .eps button { height: 64px; padding: 0 4px; font: 400 28px/1 var(--title); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden; }
@@ -144,9 +145,84 @@ main { flex: 1; }
 #segs .now-on { background: oklch(.6 .11 var(--h)); }
 .list { padding-block: 28px 48px; }
 .item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 56px; border-bottom: 1px solid var(--raise); }
+.item > .links { display: flex; gap: 10px; margin-left: auto; }
 .item > .grow { flex-basis: 90px; }
 .item > b { font: 400 26px var(--title); min-width: 44px; }
 .empty { padding-block: clamp(32px, 10vh, 110px); display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+
+/* every show can be marked: watched, rated, downloaded */
+.card { display: flex; flex-direction: column; gap: 10px; }
+.fav { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 21px; line-height: 40px; background: oklch(.16 .02 var(--h) / .78); color: #fff; }
+.marks .fav[aria-pressed=true], .marks .fav[aria-pressed=true]:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+.marks { margin-top: auto; display: flex; flex-direction: column; gap: 2px; }
+.marks > div:first-child { display: flex; gap: 6px; }
+.card { position: relative; }
+.marks > div > button:not(.star) { flex: 1; height: 36px; padding: 0 4px; border-radius: 8px; font-size: 14px; }
+.marks button[aria-pressed=true]:not(.star), .marks button[aria-pressed=true]:not(.star):hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+.stars { display: flex; min-height: 32px; }
+.stars.off { opacity: .55; }
+.star, .star:hover:not(:disabled) { flex: 0 1 32px; height: 32px; padding: 0; border-radius: 6px; background: none; font-size: 20px; line-height: 32px; color: var(--line); }
+.star.on, .star.on:hover:not(:disabled) { color: var(--accent); }
+.marks.wide { margin: 0; flex-flow: row wrap; align-items: center; gap: 8px 16px; }
+.marks.wide > div > button:not(.star) { flex: none; height: 44px; padding: 0 18px; font-size: 16px; }
+.marks.wide .stars { flex: none; }
+.marks.wide .star { flex: none; width: 40px; height: 44px; font-size: 28px; line-height: 44px; }
+.why { font-size: 15px; line-height: 1.45; }
+
+/* two versions of the page */
+.mode { display: flex; padding: 3px; border-radius: 12px; background: var(--panel); }
+.mode button { height: 38px; padding: 0 14px; border-radius: 9px; background: none; color: var(--soft); }
+.mode button[aria-pressed=true], .mode button[aria-pressed=true]:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+#chat { background: var(--band); display: flex; flex-direction: column; gap: 12px; padding: 18px clamp(16px, 2vw, 28px) 16px max(16px, min(4vw, 56px)); }
+#log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#log > div { max-width: 94%; display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
+#log .me { align-self: flex-end; padding: 10px 16px; border-radius: 16px; background: var(--ink); color: var(--bg); }
+#log .row { gap: 8px; }
+#log .row button { background: var(--bg); }
+#log .row button.main { background: var(--accent); }
+#chat .soft { color: var(--ink); }
+#hints { gap: 8px; }
+#hints button { height: 40px; padding: 0 14px; background: none; box-shadow: inset 0 0 0 1px var(--line); font-weight: 400; }
+#talk { display: flex; gap: 8px; padding: 8px; border-radius: 16px; background: var(--bg); }
+#talk:focus-within { box-shadow: 0 0 0 3px var(--accent); }
+#keyform { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--panel); }
+#chatnote { gap: 6px 12px; }
+#chatnote .mode { background: var(--bg); }
+#chatnote .grow { flex-basis: 120px; }
+#chatnote select { max-width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; height: 32px; }
+#line { flex: 1; border: 0; outline: 0; padding: 0 10px; font-size: 17px; }
+#talk button { height: 48px; }
+#ai .wall { grid-template-columns: repeat(auto-fill, minmax(min(44%, 180px), 1fr)); }
+#ai #near { grid-template-columns: repeat(auto-fill, minmax(min(44%, 140px), 1fr)); }
+#conds button { gap: 8px; display: inline-flex; align-items: center; }
+#conds:empty { display: none; }
+@media (min-width: 961px) {
+  body.ai { display: grid; grid-template: 72px 1fr auto / clamp(340px, 29vw, 440px) minmax(0, 1fr); }
+  body.ai > header { grid-column: 1 / 3; position: sticky; top: 0; z-index: 5; background: var(--bg); padding-block: 0; }
+  body.ai > #chat { grid-area: 2 / 1 / 4 / 2; position: sticky; top: 72px; height: calc(100vh - 72px); }
+  body.ai > main { grid-area: 2 / 2; }
+  body.ai > footer { grid-area: 3 / 2; }
+  body.ai .pad { padding-inline: clamp(20px, 2.8vw, 44px); }
+  body.ai > header.pad { padding-inline: max(16px, min(4vw, 56px)); }
+}
+@media (max-width: 960px) {
+  body.ai #log { flex: none; max-height: 34vh; }
+  /* Away from the recommendations there is only room for the latest reply. */
+  body.ai:not(.home) :is(#hints, #chatnote), body.ai:not(.home, .news) #log { display: none; }
+  body.ai.news:not(.home) #log > :not(:nth-last-child(-n + 2)) { display: none; }
+}
+
+/* the user's own record */
+.portrait { background: var(--band); padding-block: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+.portrait p.say { font: 400 clamp(22px, 2.4vw, 32px)/1.45 var(--title); max-width: 30em; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 32px clamp(28px, 4vw, 64px); padding-block: 32px; }
+.columns > div { display: flex; flex-direction: column; gap: 12px; }
+.meter { display: grid; grid-template-columns: 72px 1fr 28px; gap: 12px; align-items: center; }
+.meter i { height: 12px; border-radius: 3px; background: var(--accent); min-width: 3px; }
+.meter span:last-child { text-align: right; }
+#add { display: flex; flex-wrap: wrap; gap: 8px; }
+#add input { flex: 1 1 140px; height: 44px; }
+.ideas button { background: none; box-shadow: inset 0 0 0 1px var(--line); font-weight: 400; }
 
 /* library */
 .top { padding-block: clamp(20px, 5vh, 48px) 28px; }
@@ -161,9 +237,9 @@ footer span { overflow-wrap: anywhere; }
 #toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 12px 20px; border-radius: 10px; background: var(--ink); color: var(--bg); z-index: 9; }
 
 @media (max-width: 720px) {
-  .stage { grid-template: auto auto / 112px 1fr; column-gap: 16px; --band-h: 236px; }
+  .stage { grid-template: auto auto / 112px 1fr; column-gap: 16px; --band-h: 290px; }
   .stage > .art { grid-row: 1; align-self: end; margin: 0 0 20px; }
-  .name { min-height: 236px; padding-bottom: 20px; }
+  .name { min-height: 290px; padding-bottom: 20px; }
   .stage h1 { font-size: 30px; }
   .body { grid-column: 1 / 3; }
   .body label { flex-basis: 100%; }
@@ -186,7 +262,28 @@ footer span { overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
-<header class="pad"><b>动漫下载器</b><nav aria-label="主导航" id="nav"></nav></header>
+<header class="pad"><div class="row"><b><a href="#/search" id="brand" title="回到主页">动漫下载器</a></b><div class="mode" role="group" aria-label="界面版本"><button type="button" id="classic">经典</button><button type="button" id="smart">AI</button></div></div><nav aria-label="主导航" id="nav"></nav></header>
+
+<aside id="chat" aria-label="和 AI 聊天" hidden>
+  <div id="log" aria-live="polite"></div>
+  <div id="hints" class="row"></div>
+  <form id="talk"><input id="line" aria-label="跟 AI 说" placeholder="想看什么，随便说" autocomplete="off" maxlength="1000"><button class="main" id="send">发送</button></form>
+  <form id="keyform" hidden><label for="key">oMLX 的 API 密钥，只保存在这台电脑上</label><div class="row" style="gap:8px"><input id="key" type="password" autocomplete="off" class="grow"><button class="main">连接</button></div></form>
+  <div class="soft row" id="chatnote"><div class="mode" role="group" aria-label="由谁回答"><button type="button" id="useclaude">Claude</button><button type="button" id="uselocal">Qwen</button></div><span class="grow" id="brainnote"></span><button type="button" class="link" id="restart" style="height:28px">清空对话</button></div>
+</aside>
+
+<main id="ai" hidden>
+  <div class="top pad"><div class="row" style="gap:12px 20px"><h1 id="aihead"></h1><button type="button" id="fresh">换一批</button></div><p class="soft" id="ainote" style="margin-top:8px"></p><div class="row" id="conds" style="gap:8px;margin-top:16px"></div></div>
+  <div class="pad" style="padding-bottom:40px"><div class="wall" id="picks"></div><button type="button" class="main" id="further" style="margin-top:28px">再来一些</button></div>
+  <section class="pad" id="nearbox" style="padding-bottom:56px"><h2 style="margin-bottom:18px">差一点就合适</h2><div class="wall" id="near"></div></section>
+</main>
+
+<main id="profile" hidden>
+  <div class="top pad row" style="align-items:baseline"><h1 class="grow">我的档案</h1><div id="tally"></div></div>
+  <section class="portrait pad" id="portrait" aria-label="AI 眼中的口味"></section>
+  <div class="columns pad" id="stats"></div>
+  <div class="pad" id="shelf" style="padding-bottom:56px"></div>
+</main>
 
 <main id="search" class="pad">
   <form id="form" role="search"><input id="q" type="search" aria-label="片名" placeholder="想看什么？输入片名" autocomplete="off" autofocus><button class="main">搜索</button></form>
@@ -207,7 +304,7 @@ footer span { overflow-wrap: anywhere; }
 <main id="show" hidden style="display:flex;flex-direction:column">
   <div class="stage pad">
     <img class="art" id="art" alt="">
-    <div class="name"><button class="link" id="back">返回搜索结果</button><h1 id="title" tabindex="-1"></h1><span class="soft" id="meta"></span></div>
+    <div class="name"><button class="link" id="back">返回搜索结果</button><h1 id="title" tabindex="-1"></h1><span class="soft" id="meta"></span><div id="showmarks"></div></div>
     <div class="body">
       <div class="row" style="align-items:flex-end"><label class="grow">要下载的集数<input id="range" placeholder="1-3, 8" autocomplete="off"></label><button id="rest" style="height:48px">选全部未下载</button><button class="link" id="wipe" style="height:48px">清空</button></div>
       <div class="soft" id="note" role="status"></div>
@@ -232,6 +329,11 @@ footer span { overflow-wrap: anywhere; }
   </div>
 </main>
 
+<main id="favorites" hidden>
+  <div class="top pad row" style="align-items:baseline"><h1 class="grow">收藏</h1><div id="favcount"></div></div>
+  <div class="pad" id="favlist" style="padding-bottom:56px"></div>
+</main>
+
 <main id="library" hidden>
   <div class="top pad row" style="align-items:baseline"><h1 class="grow">片库</h1><div id="total"></div></div>
   <div class="pad" id="cards"></div>
@@ -242,6 +344,7 @@ footer span { overflow-wrap: anywhere; }
   <div class="under-screen pad">
     <div class="row"><div class="grow"><h1 id="playing" tabindex="-1"></h1><div class="soft" id="playnote" role="status"></div></div><div class="row" style="flex:none"><button id="prev">上一集</button><button id="next">下一集</button></div></div>
     <div class="play" id="playlist"></div>
+    <div class="row"><span>看完了？</span><div id="watchmarks"></div></div>
     <div class="row"><button class="link" id="toshelf">返回片库</button><span class="soft">空格 播放或暂停，← → 快退快进 10 秒，F 全屏</span></div>
   </div>
 </main>
@@ -321,21 +424,24 @@ footer span { overflow-wrap: anywhere; }
   let show = null, eps = [], sel = new Set(), searchNo = 0, showNo = 0, timer;
 
   // ---- views ----
-  const VIEWS = [['search', '搜索'], ['browse', '分类'], ['downloads', '下载'], ['library', '片库'], ['settings', '设置']];
+  const SHARED = [['favorites', '收藏'], ['profile', '档案'], ['downloads', '下载'], ['library', '片库'], ['settings', '设置']];
+  const VIEWS = { classic: [['search', '搜索'], ['browse', '分类'], ...SHARED], ai: [['ai', '推荐'], ...SHARED] };
+  let mode = saved('mode') === 'ai' ? 'ai' : 'classic';
+  const home = () => VIEWS[mode][0][0];
   // '#/show', not '#show': a hash equal to an element id makes the browser scroll there.
   const go = (v) => { location.hash = '/' + v; };
   const view = () => {
     const v = location.hash.slice(2);
-    return VIEWS.some(([x]) => x === v) || (v === 'show' && show) || (v === 'watch' && now) ? v : 'search';
+    return VIEWS[mode].some(([x]) => x === v) || (v === 'show' && show) || (v === 'watch' && now) ? v : home();
   };
   let shown = '', navKey = '', origin = 'search';
   const scrolled = {};  // so coming back from a show lands where you left
   const drawNav = () => {
     const left = state.items.filter((i) => ['wait', 'active'].includes(i.status)).length;
     const at = view() === 'show' ? origin : view() === 'watch' ? 'library' : view();
-    if (navKey === at + left) return;
-    navKey = at + left;
-    $('nav').replaceChildren(...VIEWS.map(([v, label]) => {
+    if (navKey === mode + at + left) return;
+    navKey = mode + at + left;
+    $('nav').replaceChildren(...VIEWS[mode].map(([v, label]) => {
       const b = el('button', { type: 'button', onclick: () => go(v) }, label, v === 'downloads' && left ? el('span', {}, left) : '');
       if (v === at) b.setAttribute('aria-current', 'page');
       return b;
@@ -345,17 +451,65 @@ footer span { overflow-wrap: anywhere; }
     if (shown === view()) return;
     scrolled[shown] = scrollY;
     shown = view();
-    for (const v of ['search', 'browse', 'watch', 'show', 'downloads', 'library', 'settings']) $(v).hidden = v !== shown;
+    document.body.classList.remove('news');
+    document.body.classList.toggle('home', shown === 'ai');
+    for (const v of ['ai', 'favorites', 'profile', 'search', 'browse', 'watch', 'show', 'downloads', 'library', 'settings']) $(v).hidden = v !== shown;
     drawNav();
-    scrollTo(0, (shown === 'search' || shown === 'browse') && scrolled[shown] || 0);
+    scrollTo(0, ['ai', 'favorites', 'profile', 'search', 'browse'].includes(shown) && scrolled[shown] || 0);
     if (shown === 'watch') startWatching(); else $('screen').pause();
-    if (shown === 'library') drawLibrary();
+    if (shown === 'library') { picking = {}; drawLibrary(); }
     if (shown === 'search') drawHome();
+    if (shown === 'ai') drawAi();
+    if (shown === 'profile') drawProfile();
+    if (shown === 'favorites') drawFavorites();
     if (shown === 'browse' && !filter) startBrowse();
     if (shown === 'settings') drawSettings();
     if (shown === 'show') loadEpisodes(!eps.length);
   };
   addEventListener('hashchange', route);
+  const setMode = (m) => {
+    mode = m; keep('mode', m);
+    document.body.classList.toggle('ai', m === 'ai');
+    $('chat').hidden = m !== 'ai';
+    $('classic').setAttribute('aria-pressed', m !== 'ai'); $('smart').setAttribute('aria-pressed', m === 'ai');
+    if (!VIEWS[m].some(([v]) => v === origin)) origin = home();
+    if (m === 'ai') drawLog();
+  };
+  $('classic').onclick = () => { setMode('classic'); route(); drawNav(); };
+  $('smart').onclick = () => { setMode('ai'); route(); drawNav(); $('line').focus({ preventScroll: true }); };
+
+  // ---- the user's own record: watched, stars, not interested ----
+  let profile = { marks: {}, likes: [], dislikes: [], portrait: null };
+  const markOf = (title) => profile.marks[plain(title)] || {};
+  const redrawMarks = () => document.querySelectorAll('.marks').forEach((m) => m.draw());
+  const mark = async (s, change) => {
+    const { title, key, kind, genre, year, region, image, status } = s;
+    profile = await api('mark', { show: { title, key, kind, genre, year, region, image, status }, ...change });
+    redrawMarks();
+    if (view() === 'profile') drawProfile();
+    countFavorites();
+  };
+  /** Watched, stars and download for one show; every copy on the page stays in step. */
+  const marks = (s, { wide = false, download = null } = {}) => {
+    const box = el('div', { className: 'marks' + (wide ? ' wide' : '') });
+    box.draw = () => {
+      const focus = box.contains(document.activeElement) && document.activeElement.dataset.opt;
+      const m = markOf(s.title);
+      const seen = el('button', { type: 'button', ariaLabel: `看过《${s.title}》`, onclick: tried(() => mark(s, { seen: !m.seen })) }, '看过');
+      seen.setAttribute('aria-pressed', !!m.seen); seen.dataset.opt = 'seen';
+      const fav = el('button', { type: 'button', className: wide ? '' : 'fav', ariaLabel: `收藏《${s.title}》`, title: m.fav ? '取消收藏' : '收藏', onclick: tried(() => mark(s, { fav: !m.fav })) }, wide ? (m.fav ? '♥ 已收藏' : '♡ 收藏') : m.fav ? '♥' : '♡');
+      fav.setAttribute('aria-pressed', !!m.fav); fav.dataset.opt = 'fav';
+      const stars = el('div', { className: 'stars' + (m.seen || wide ? '' : ' off'), role: 'group', ariaLabel: `给《${s.title}》评分` }, ...[1, 2, 3, 4, 5].map((n) => {
+        const b = el('button', { type: 'button', className: 'star' + (n <= m.stars ? ' on' : ''), ariaLabel: `${n} 星`, title: `${n} 星`, onclick: tried(() => mark(s, { stars: n === m.stars ? 0 : n })) }, '★');
+        b.setAttribute('aria-pressed', n === m.stars); b.dataset.opt = n;
+        return b;
+      }));
+      box.replaceChildren(el('div', {}, seen, wide ? fav : '', download ? el('button', { type: 'button', ariaLabel: `${s.have ? '选集' : '下载'}《${s.title}》`, onclick: download }, s.have ? '选集' : '下载') : ''), stars, wide ? '' : fav);
+      if (focus) box.querySelector(`[data-opt="${focus}"]`)?.focus({ preventScroll: true });
+    };
+    box.draw();
+    return box;
+  };
 
   // ---- search ----
   const siteLink = () => ($('site').href = $('q').value.trim() ? `${info.site}/search/${encodeURIComponent($('q').value.trim())}` : info.site);
@@ -363,8 +517,9 @@ footer span { overflow-wrap: anywhere; }
   const poster = (s, extra = '', meta = about(s)) => {
     const img = art(s.image);
     if (!s.image) posterOf(s.title).then((src) => setArt(img, src));
-    return el('button', { type: 'button', onclick: () => choose({ ...s, image: s.image || img.src }, img) }, img, extra, el('b', {}, s.title),
-      el('span', { className: 'soft' }, s.have ? '已下载过' : meta));
+    const open = (all) => choose({ ...s, image: s.image || img.src }, img, all);
+    return el('div', { className: 'card' }, el('button', { type: 'button', className: 'open', onclick: () => open() }, img, extra, el('b', {}, s.title),
+      el('span', { className: 'soft' }, s.have ? '已下载过' : meta)), marks(s, { download: () => open(!s.have) }));
   };
 
   // ---- home: recommendations ----
@@ -384,7 +539,8 @@ footer span { overflow-wrap: anywhere; }
       return b;
     }));
     // Coming back from a show must not redraw (and lose the scroll position) for nothing.
-    const key = JSON.stringify([kind, prefs, state.items.filter((i) => i.status === 'done').length, Math.floor(Date.now() / 36e5)]);
+    const key = JSON.stringify([kind, prefs, state.items.filter((i) => i.status === 'done').length, Math.floor(Date.now() / 36e5),
+      Object.values(profile.marks).filter((m) => m.skip || (prefs.hideSeen && m.seen)).length]);
     if (key === homeKey) return;
     homeKey = key;
     const no = ++homeNo;
@@ -494,6 +650,7 @@ footer span { overflow-wrap: anywhere; }
       row('地区', '没选中的地区不会出现在推荐里。', chips('regions')),
       row('首页显示哪些榜单', '热播榜是网站的前 10 名。', chips('lists', (l) => LISTS[l])),
       row('隐藏已下载的片子', '片库里有的，不再推荐。', toggle('hideOwned', '隐藏已下载的片子')),
+      row('隐藏看过的片子', '标记过“看过”的，不再推荐。AI 版本来就不会推荐看过的。', toggle('hideSeen', '隐藏看过的片子')),
       row('搜索也按类型筛选', '搜索结果只显示上面选中的类型。', toggle('searchKinds', '搜索也按类型筛选')));
     if (focus) $('options').querySelector(`[data-opt="${focus}"]`)?.focus();
   };
@@ -526,19 +683,32 @@ footer span { overflow-wrap: anywhere; }
   $('q').oninput = (e) => { siteLink(); clearTimeout(typing); if (!e.isComposing) typing = setTimeout(search, 500); };
   $('q').addEventListener('compositionend', () => { clearTimeout(typing); typing = setTimeout(search, 500); });
 
+  // The name goes home: the recommendations from the top, not the last search.
+  $('brand').onclick = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;  // let the browser open a new tab
+    e.preventDefault();
+    clearTimeout(typing);
+    $('q').value = ''; $('shows').classList.remove('wait');
+    search();
+    go(home()); route();
+    scrollTo(0, 0);
+  };
+
   // ---- episodes ----
-  const choose = async (s, from) => {
-    show = s; eps = []; sel = new Set();
+  let pickAll = false;  // came here through "下载": select everything that is missing
+  const choose = async (s, from, all = false) => {
+    show = s; eps = []; sel = new Set(); pickAll = all;
     remember(s);
     $('title').textContent = s.title;
     $('meta').textContent = about(s);
     $('range').value = '';
-    origin = view() === 'browse' ? 'browse' : 'search';
-    $('back').textContent = origin === 'browse' ? '返回分类' : $('q').value.trim() ? '返回搜索结果' : '返回首页';
+    $('showmarks').replaceChildren(marks(s, { wide: true }));
+    origin = ['browse', 'profile', 'library'].includes(view()) ? view() : home();
+    $('back').textContent = { ai: '返回推荐', browse: '返回分类', profile: '返回档案', library: '返回片库' }[origin] || ($('q').value.trim() ? '返回搜索结果' : '返回首页');
     setArt($('art'), s.image);
     drawEpisodes();
-    const open = () => { from.style.viewTransitionName = ''; go('show'); route(); $('title').focus({ preventScroll: true }); };
-    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && from.complete && from.naturalWidth) {
+    const open = () => { if (from) from.style.viewTransitionName = ''; go('show'); route(); $('title').focus({ preventScroll: true }); };
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && from?.complete && from.naturalWidth) {
       from.style.viewTransitionName = 'poster';  // the poster you clicked grows into the page's own
       document.startViewTransition(open);
     } else open();
@@ -555,7 +725,7 @@ footer span { overflow-wrap: anywhere; }
       const list = await api(`episodes?key=${encodeURIComponent(show.key)}&title=${encodeURIComponent(show.title)}`);
       if (no !== showNo) return;
       eps = list;
-      if (first && eps.length === 1 && free(eps[0])) sel.add(eps[0].key);
+      if (first && (pickAll || eps.length === 1)) { sel = new Set(eps.filter(free).map((e) => e.key)); syncRange(); }
       drawEpisodes();
     } catch (e) {
       if (no === showNo) { if (first) $('eps').replaceChildren(); $('note').className = 'bad'; $('note').textContent = e.message; }
@@ -614,8 +784,19 @@ footer span { overflow-wrap: anywhere; }
 
   // ---- downloads ----
   const act = (path, body) => tried(async () => apply(await api(path, body)));
+  /** For a button that needs a second click, within four seconds. */
+  const twice = (question, run) => (e) => {
+    const b = e.currentTarget, label = b.textContent;
+    if (label === question) return run();
+    b.textContent = question; b.classList.add('bad');
+    setTimeout(() => { b.textContent = label; b.classList.remove('bad'); }, 4000);
+  };
+  const discard = async (title, episodes) => {
+    apply(await api('delete', { title, episodes }));
+    say(`${episodes.length} 集已移到废纸篓`);
+  };
   let artFor = '', listKey = '';
-  $('start').onclick = () => (go('search'));
+  $('start').onclick = () => go(home());
   const drawDownloads = () => {
     const by = (s) => state.items.filter((i) => i.status === s);
     const cur = by('active')[0], wait = by('wait'), fail = by('fail'), done = by('done');
@@ -642,9 +823,15 @@ footer span { overflow-wrap: anywhere; }
     listKey = key;
     $('items').replaceChildren(...state.items.map((i) => {
       const text = { wait: '等待中', active: '下载中', cancel: '正在取消', done: `已保存，${size(i.size)}`, fail: i.error }[i.status];
-      const button = i.status === 'fail' ? ['重试', 'retry'] : i.status === 'wait' ? ['移除', 'remove'] : i.status === 'active' ? ['取消', 'remove'] : i.status === 'done' ? ['播放', 'watch'] : null;
+      const link = (label, onclick) => el('button', { type: 'button', className: 'link', ariaLabel: `${label} ${i.show} ${i.name}`, onclick }, label);
+      const buttons = {
+        fail: () => [link('重试', act('retry', { id: i.id })), link('移除', act('remove', { id: i.id }))],
+        wait: () => [link('移除', act('remove', { id: i.id }))],
+        active: () => [link('取消', act('remove', { id: i.id }))],
+        done: () => [link('播放', () => watch(i.show, i.name)), link('删除', twice('确定删除？', tried(() => discard(i.show, [i.name]))))],
+      }[i.status]?.() || [];
       return el('div', { className: 'item' }, el('b', {}, i.name), el('span', { className: 'grow' }, i.show), el('span', { className: i.status === 'fail' ? 'bad' : i.status === 'active' ? '' : 'soft' }, text),
-        button ? el('button', { type: 'button', className: 'link', ariaLabel: `${button[0]} ${i.name}`, onclick: button[1] === 'watch' ? () => watch(i.show, i.name) : act(button[1], { id: i.id }) }, button[0]) : '');
+        el('div', { className: 'links' }, ...buttons));
     }));
   };
   $('clear').onclick = act('clear', {});
@@ -698,6 +885,7 @@ footer span { overflow-wrap: anywhere; }
     }
     v.play().catch(() => { /* the browser wants a click first; the controls are right there */ });
     v.focus({ preventScroll: true });
+    $('watchmarks').replaceChildren(marks({ title }, { wide: true }));
     posterOf(title).then((src) => { if (src && now.title === title) tintFrom(art(src)); });
     const shows = await api('library').catch(() => []);
     if (now.title !== title) return;
@@ -723,6 +911,7 @@ footer span { overflow-wrap: anywhere; }
   $('toshelf').onclick = () => go('library');
   addEventListener('keydown', (e) => {
     if (shown !== 'watch' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.tagName === 'INPUT') return;  // typing to the AI while watching
     const v = $('screen'), key = e.key.toLowerCase();
     if (key === ' ' && e.target.tagName === 'BUTTON') return;  // space presses the focused button
     if (key === ' ') v.paused ? v.play() : v.pause();
@@ -741,26 +930,366 @@ footer span { overflow-wrap: anywhere; }
     const name = s.episodes[isDone(at(s.title, s.episodes[last])) ? last + 1 : last];
     return name ? { name, label: `继续看 ${name}` } : { name: s.episodes[0], label: '从头再看' };
   };
+  const findMore = tried(async (title) => {
+    if (mode === 'classic') { $('q').value = title; go('search'); return search(); }
+    const s = (await api('search?q=' + encodeURIComponent(title))).find((x) => plain(x.title) === plain(title));
+    s ? choose(s) : ask(`找《${title}》`);
+  });
+  let picking = {};  // choosing episodes to delete: { title, names }
   const drawLibrary = tried(async () => {
     const shows = await api('library');
+    picking.names = (picking.names || []).filter((n) => shows.some((s) => s.title === picking.title && s.episodes.includes(n)));
     $('total').textContent = shows.length ? `${shows.reduce((n, s) => n + s.episodes.length, 0)} 集，${size(shows.reduce((n, s) => n + s.size, 0))}` : '';
     $('cards').replaceChildren(...(shows.length ? shows.map((s) => {
       const img = art();
       posterOf(s.title).then((src) => setArt(img, src));
-      return el('article', {}, img, el('div', {},
-        el('div', {}, el('h2', {}, s.title), el('div', { className: 'soft' }, `${s.episodes.length} 集，${size(s.size)}`)),
-        el('div', { className: 'play' }, ...s.episodes.map((name) => episodeButton(s.title, name))),
-        el('div', { className: 'row' }, el('button', { type: 'button', className: 'main', onclick: () => watch(s.title, upNext(s).name) }, upNext(s).label),
-          el('button', { type: 'button', onclick: tried(() => api('open', { title: s.title })) }, '在访达中显示'),
-          el('button', { type: 'button', className: 'link', onclick: () => { $('q').value = s.title; go('search'); search(); } }, '找更多集'))));
+      const box = el('div');
+      const draw = () => {
+        const on = picking.title === s.title, chosen = picking.names;
+        const redraw = (names) => { picking = { title: s.title, names }; draw(); };
+        box.replaceChildren(
+          el('div', {}, el('h2', {}, s.title), el('div', { className: 'soft' }, on ? '点选要删除的集数，删掉的会移到废纸篓' : `${s.episodes.length} 集，${size(s.size)}`)),
+          el('div', { className: 'play' }, ...s.episodes.map((name) => {
+            if (!on) return episodeButton(s.title, name);
+            const b = el('button', { type: 'button', onclick: () => redraw(chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name]) }, name);
+            b.setAttribute('aria-pressed', chosen.includes(name));
+            return b;
+          })),
+          ...(on ? [el('div', { className: 'row' },
+            el('button', { type: 'button', className: 'main', disabled: !chosen.length, onclick: tried(async () => { await discard(s.title, chosen); picking = {}; drawLibrary(); }) }, chosen.length ? `删除 ${chosen.length} 集` : '删除'),
+            el('button', { type: 'button', onclick: () => redraw(chosen.length === s.episodes.length ? [] : [...s.episodes]) }, chosen.length === s.episodes.length ? '全不选' : '全选'),
+            el('button', { type: 'button', className: 'link', onclick: () => { picking = {}; draw(); } }, '取消'))]
+          : [marks({ title: s.title }, { wide: true }),
+            el('div', { className: 'row' }, el('button', { type: 'button', className: 'main', onclick: () => watch(s.title, upNext(s).name) }, upNext(s).label),
+              el('button', { type: 'button', onclick: tried(() => api('open', { title: s.title })) }, '在访达中显示'),
+              el('button', { type: 'button', className: 'link', onclick: () => findMore(s.title) }, '找更多集'),
+              el('button', { type: 'button', className: 'link', onclick: () => { picking = { title: s.title, names: [] }; drawLibrary(); } }, '删除…'))]));
+      };
+      draw();
+      return el('article', {}, img, box);
     }) : [el('p', {}, '还没有下载过。搜一部片子，下好的会放在这里。')]));
   });
+
+  // ---- the AI version ----
+  // Kept in the browser, so switching versions or reloading does not lose the conversation.
+  let talk = saved('talk') || { msgs: [], conditions: [], picks: [], near: [], missing: [], unchecked: [], asked: false }, busy = false, stage = '';
+  // Who answers: Claude, or the model on this computer.
+  let brain = { use: 'claude', model: '', models: [], ready: { claude: false, local: false } };
+  const canAsk = () => brain.ready[brain.use];
+  const drawBrain = () => {
+    const local = brain.use === 'local';
+    $('useclaude').setAttribute('aria-pressed', !local); $('uselocal').setAttribute('aria-pressed', local);
+    $('brainnote').replaceChildren(local ? '在这台电脑上回答，不发给 Claude' : '对话和档案会发给 Claude');
+    if (local && brain.models.length > 1) {
+      const pick = el('select', { id: 'model', ariaLabel: '本地模型', onchange: tried(async (e) => { brain = await api('brain', { use: 'local', model: e.target.value }); drawBrain(); }) }, ...brain.models.map((m) => el('option', { value: m }, m.split('/').at(-1))));
+      pick.value = brain.model;
+      $('brainnote').append(el('br'), pick);
+    }
+    drawLog();
+    if (view() === 'profile') drawProfile();
+  };
+  const useBrain = (use) => tried(async () => {
+    $('keyform').hidden = true;
+    if (use === 'local' && !brain.ready.local) { $('keyform').hidden = false; return $('key').focus(); }
+    brain = await api('brain', { use }); drawBrain();
+  });
+  $('useclaude').onclick = useBrain('claude');
+  $('uselocal').onclick = useBrain('local');
+  $('keyform').onsubmit = (e) => { e.preventDefault(); tried(async () => {
+    if (!$('key').value.trim()) return;
+    brain = await api('brain', { key: $('key').value });
+    $('key').value = ''; $('keyform').hidden = true;
+    drawBrain(); say('已连接本地模型');
+  })(); };
+  const keepTalk = () => { talk.msgs = talk.msgs.slice(-40); keep('talk', talk); };
+  const answer = (m, text) => { delete m.do; if (text) m.after = text; keepTalk(); drawLog(); };
+  const drawLog = () => {
+    const button = (label, onclick, main) => el('button', { type: 'button', className: main ? 'main' : '', onclick }, label);
+    const offers = {
+      remember: (m) => [button('记住', tried(async () => { profile = await api('taste', { text: m.do.text, like: m.do.like }); answer(m, '记住了，档案里可以改。'); if (view() === 'profile') drawProfile(); }), true), button('只这一次', () => answer(m, '好，不记。'))],
+      undo: (m) => [button('撤销', tried(async () => { await mark(m.do.show, m.do.back); answer(m, '已撤销。'); }))],
+      download: (m) => [button('加进下载', tried(() => downloadFrom(m)), true), button('不用了', () => answer(m, '好，没有下载。'))],
+      retry: (m) => [button('再试一次', () => { talk.msgs.splice(talk.msgs.indexOf(m) - 1, 2); ask(m.do.text); })],
+    };
+    $('log').replaceChildren(...(talk.msgs.length ? talk.msgs : [{ who: 'ai', text: canAsk() ? '想看什么直接说：类型、长短、心情，或者“像某一部”。也可以让我标记看过的、打分、下载、接着放。' : '没找到 Claude Code。可以在下面切到本地的 Qwen，或者装好并登录 Claude Code 后重启这个程序。经典版不受影响。' }])
+      .map((m) => el('div', { className: m.who }, el('span', {}, m.text), m.do ? el('div', { className: 'row' }, ...offers[m.do.type](m)) : '', m.after ? el('span', { className: 'soft' }, m.after) : '')));
+    if (busy) $('log').append(el('div', { className: 'ai' }, el('span', { className: 'soft' }, stage || '正在想…')));
+    $('log').scrollTop = $('log').scrollHeight;
+    $('send').disabled = busy || !canAsk();
+    $('restart').hidden = !talk.msgs.length;
+    $('hints').replaceChildren(...(talk.conditions.length ? ['不要太长的', '老一点的', '再冷门一点'] : ['周末能看完的', '最近有什么新番', '接着上次看']).map((t) => el('button', { type: 'button', disabled: busy || !canAsk(), onclick: () => ask(t) }, t)));
+  };
+  /** 'all' or '1-3,5' -> the episodes that can still be downloaded. */
+  const downloadFrom = async (m) => {
+    const { show: s, episodes } = m.do;
+    m.do = undefined; m.after = '正在读取剧集列表，要几秒钟…'; drawLog();
+    try {
+      const list = await api(`episodes?key=${encodeURIComponent(s.key)}&title=${encodeURIComponent(s.title)}`);
+      const wanted = /^\s*all\s*$/i.test(episodes) || list.length === 1 ? () => true : parse(episodes.replace(/[第集\s]/g, '').replace(/[到至]/g, '-'));
+      const picked = wanted ? list.filter((e) => (list.length === 1 || wanted === undefined || wanted(e.number)) && free(e)) : [];
+      if (picked.length) apply(await api('download', { key: s.key, title: s.title, episodes: picked.map(({ key, name }) => ({ key, name })) }));
+      answer(m, picked.length ? `已加进队列：${picked.length} 集，${list.length === 1 ? '电影大小要开始下才知道' : `约 ${size(picked.length * 100e6)}`}。` : '这些集已经下载了、在排队，或者网站上没有。');
+    } catch (e) { m.do = { type: 'download', show: s, episodes }; delete m.after; drawLog(); say(e.message); }
+  };
+  const perform = async (a) => {
+    const s = a.show;
+    const tell = (text, offer) => talk.msgs.push({ who: 'ai', text, ...(offer && { do: offer }) });
+    if (a.type === 'open') return a.view && go(a.view);
+    if (a.type === 'play') {
+      const shows = await api('library'), mine = shows.find((x) => plain(x.title) === plain(a.title)) || (s && shows.find((x) => plain(x.title) === plain(s.title)));
+      if (!mine) return tell(`片库里没有《${a.title}》，要先下载。`);
+      const n = parseInt((a.episode || '').replace(/\D+/g, ''), 10);
+      const name = a.episode ? mine.episodes.find((e) => e === a.episode || parseInt(e.replace(/\D+/g, ''), 10) === n) : upNext(mine).name;
+      if (!name) return tell(`片库里没有《${mine.title}》的第 ${a.episode} 集。`);
+      tell(`正在播放《${mine.title}》${name}。`);
+      return watch(mine.title, name);
+    }
+    if (a.type === 'mark') {
+      const it = { ...(s || { title: a.title }), genre: s?.genre || a.genre || '' }, { seen = false, stars = 0, skip = false } = markOf(it.title);
+      await mark(it, a.stars ? { stars: a.stars } : { seen: true });
+      return tell(`已标记《${it.title}》：看过${a.stars ? `，${a.stars} 星` : ''}。`, { type: 'undo', show: it, back: { seen: !!seen, ...(seen ? { stars: stars || 0 } : {}), skip: !!skip } });
+    }
+    if (!s) return tell(`网站上没找到《${a.title}》。`);
+    if (a.type === 'favorite') {
+      if (markOf(s.title).fav) return tell(`《${s.title}》已经在收藏里了。`);
+      const back = { fav: false, skip: !!markOf(s.title).skip };
+      await mark(s, { fav: true });
+      return tell(`已收藏《${s.title}》。`, { type: 'undo', show: s, back });
+    }
+    const all = !a.episodes || /all/i.test(a.episodes);
+    tell(`要下载《${s.title}》${all ? '全部没下过的集数' : `第 ${a.episodes} 集`}吗？`, { type: 'download', show: s, episodes: a.episodes || 'all' });
+  };
+  const ask = async (text) => {
+    if (busy || !text.trim()) return;
+    const history = talk.msgs.map(({ who, text: t }) => ({ who, text: t })).slice(-10), from = talk;
+    talk.msgs.push({ who: 'me', text });
+    busy = true; stage = ''; drawFurther(); keepTalk(); document.body.classList.add('news'); drawLog();
+    const watchStage = setInterval(async () => { try { const s = (await api('ai')).stage; if (busy && s && s !== stage) { stage = s; drawLog(); } } catch { /* the main request reports it */ } }, 1000);
+    try {
+      const r = await api('ai', { message: text, history, conditions: talk.conditions, shown: talk.picks.map((s) => s.title) });
+      if (talk !== from) return;  // cleared meanwhile
+      talk.msgs.push({ who: 'ai', text: r.reply });
+      if (r.asked) { Object.assign(talk, { conditions: r.conditions, picks: r.picks, near: r.near, missing: r.missing, unchecked: r.unchecked, asked: true }); scrolled.ai = 0; if (view() === 'ai') { drawAi(); scrollTo(0, 0); } else if (!r.actions.length) go('ai'); }
+      for (const a of r.actions) await perform(a);
+      if (r.remember) talk.msgs.push({ who: 'ai', text: `“${r.remember.like ? '喜欢' : '不喜欢'}${r.remember.text}”要记进你的档案吗？`, do: { type: 'remember', ...r.remember } });
+    } catch (e) {
+      if (talk === from) talk.msgs.push({ who: 'ai', text: `${e.message}。`, do: { type: 'retry', text } });
+      if (talk === from && /密钥/.test(e.message)) $('keyform').hidden = false;
+    } finally {
+      busy = false; clearInterval(watchStage); keepTalk(); drawLog(); drawFurther();
+    }
+  };
+  $('talk').onsubmit = (e) => { e.preventDefault(); const text = $('line').value.trim(); if (busy || !text || !canAsk()) return; $('line').value = ''; ask(text); };
+  $('restart').onclick = () => { talk = { msgs: [], conditions: [], picks: [], near: [], missing: [], unchecked: [], asked: false }; keepTalk(); drawLog(); if (view() === 'ai') drawAi(); };
+  const aiCard = (s) => {
+    const c = poster(s, '', [s.year, s.status].filter(Boolean).join('，'));
+    if (s.note) c.insertBefore(el('p', { className: s.site ? 'why soft' : 'why' }, s.note), c.lastChild);
+    c.append(el('div', { className: 'row', style: 'gap:0' },
+      el('button', { type: 'button', className: 'link', ariaLabel: `找像《${s.title}》的`, onclick: () => ask(`想看像《${s.title}》那样的`) }, '像这部'),
+      el('button', { type: 'button', className: 'link', ariaLabel: `不想看《${s.title}》`, onclick: tried(async () => {
+        const fav = !!markOf(s.title).fav;
+        await mark(s, { skip: true });
+        for (const l of ['picks', 'near']) talk[l] = talk[l].filter((x) => x.key !== s.key);
+        site.shows = site.shows.filter((x) => x.key !== s.key);
+        talk.msgs.push({ who: 'ai', text: `好，以后不推荐《${s.title}》。`, do: { type: 'undo', show: s, back: { skip: false, fav } } });
+        keepTalk(); drawLog(); drawAi();
+      }) }, '不想看')));
+    return c;
+  };
+  let aiNo = 0, finding = '';
+  // The home page before any chat: what the AI (or, without one, the genres) picked from the
+  // profile, taking turns with what the website itself recommends.
+  let site = { shows: [] };
+  const GENRE_NOTE = '先放你常给高分的类型和网站推荐。';
+  const enough = () => Object.keys(profile.marks).length + profile.likes.length + profile.dislikes.length >= 3;
+  const mixed = (a, b) => {
+    const had = new Set(), out = [];
+    for (let i = 0; i < Math.max(a.length, b.length); i++) for (const s of [a[i], b[i]]) if (s && !had.has(s.key)) { had.add(s.key); out.push(s); }
+    return out;
+  };
+  const unseen = (shows, from) => { const had = new Set(from.shows.map((s) => s.key)); return shows.filter((s) => !had.has(s.key)); };
+  /** The next n shows the website recommends; after its lists run out, its most watched ones. */
+  const official = async (from, n) => {
+    const label = (shows, why) => (shows || []).map((s) => ({ ...s, site: true, note: why + (s.genre ? `，${s.genre}` : '') }));
+    const out = [];
+    try {
+      if (!from.pool) {
+        from.pool = [];
+        const lists = await api('recommend?kind=' + encodeURIComponent(from.kind));
+        from.pool = mixed(label(lists.guess, '网站推荐'), mixed(label(lists.hot, '网站热播榜'), label(lists.new, '网站最近更新')));
+      }
+      for (let tries = 0; out.length < n && tries < 4; tries++) {
+        if (!from.pool.length) from.pool = label((await api('browse?' + new URLSearchParams({ kind: from.kind, sort: '人气', page: from.page = (from.page || 0) + 1 }))).shows, '网站热门');
+        while (from.pool.length && out.length < n) {
+          const s = from.pool.shift(), m = markOf(s.title);
+          if (!m.seen && !m.skip && !m.fav && !out.some((x) => x.key === s.key) && unseen([s], from).length) out.push(s);
+        }
+      }
+    } catch (e) { if (!from.shows.length && !out.length && !from.known) throw e; }
+    return out;
+  };
+  let refreshing = false;
+  const refreshHome = async () => {
+    if (refreshing || !canAsk()) return;
+    refreshing = true; drawFurther();
+    const at = site;
+    try {
+      const r = await api('home', { mode: 'auto', told: [] });
+      if (site === at) Object.assign(site, { shows: mixed(r.picks, site.shows.filter((s) => s.site)), from: 0, note: r.reply });
+    } catch (e) { site.note = GENRE_NOTE + `AI 这次没挑成：${e.message}。`; }
+    refreshing = false;
+    if (view() === 'ai' && !talk.asked) drawAi();
+  };
+  const drawFurther = () => {
+    for (const [id, label] of [['fresh', '换一批'], ['further', '再来一些']]) {
+      $(id).textContent = finding === id ? '正在找…' : label;
+      $(id).disabled = !!finding || busy || refreshing && !talk.asked;
+      $(id).hidden = talk.asked ? !canAsk() || !talk.conditions.length && !talk.picks.length : !site.shows.length;
+    }
+  };
+  /** More of the same: added below, or instead of what is there. Never the same show twice. */
+  const further = (id) => tried(async () => {
+    if (finding || busy) return;
+    const from = talk, replace = id === 'fresh';
+    finding = id; const mine = talk.asked; busy = busy || mine; stage = ''; drawFurther(); drawLog();
+    try {
+      if (!talk.asked) {
+        const at = site, add = (shows) => { const more = unseen(shows, at); at.shows.push(...more); return more.length; };
+        const start = at.shows.length;
+        const mine = async () => {
+          if (!at.known) return [];
+          if (canAsk()) return (await api('home', { mode: replace ? 'fresh' : 'more', told: [] })).picks;
+          return (await api('home/genres?page=' + (at.genres = (at.genres || 0) + 1))).shows;
+        };
+        let failed = '';
+        const picks = mine().catch((e) => { failed = e.message; return []; });
+        const theirs = await official(at, replace ? 27 : 18);
+        // The website answers at once, so with "more" its shows need not wait for the AI.
+        if (!replace && add(theirs) && view() === 'ai' && !talk.asked) drawAi();
+        add(replace ? mixed(await picks, theirs) : await picks);
+        if (at.shows.length === start) return say(failed || '没有更多了');
+        if (failed) say(`AI 这次没挑成：${failed}`);
+        if (replace) at.from = start;
+        if (talk !== from || talk.asked || site !== at) return;
+      } else {
+        const told = [...new Set([...(talk.told || []), ...talk.picks.map((s) => s.title), ...talk.near.map((s) => s.title)])];
+        const r = await api('ai', { more: true, message: talk.msgs.findLast((m) => m.who === 'me')?.text || '', history: talk.msgs.map(({ who, text }) => ({ who, text })).slice(-10), conditions: talk.conditions, shown: talk.picks.map((s) => s.title), told });
+        if (talk !== from) return;
+        if (!r.picks.length) return say('没找到更多合适的，换个说法试试');
+        Object.assign(talk, { picks: replace ? r.picks : [...talk.picks, ...r.picks], near: replace ? [] : talk.near, missing: [], unchecked: [], told: [...told, ...r.picks.map((s) => s.title)].slice(-200) });
+        keepTalk();
+      }
+      if (view() === 'ai') { drawAi(); if (replace) scrollTo(0, 0); }
+    } finally { finding = ''; if (mine) busy = false; drawFurther(); drawLog(); }
+  })();
+  $('fresh').onclick = () => further('fresh');
+  $('further').onclick = () => further('further');
+  const drawAi = async () => {
+    const no = ++aiNo;
+    drawFurther();
+    $('conds').replaceChildren(...talk.conditions.map((c) => el('button', { type: 'button', ariaLabel: `去掉条件：${c}`, onclick: () => ask(`去掉“${c}”这个条件`) }, c, el('span', { className: 'soft', ariaHidden: 'true' }, '×'))));
+    $('nearbox').hidden = !talk.near.length;
+    $('near').replaceChildren(...talk.near.map(aiCard));
+    if (talk.asked) {
+      $('aihead').textContent = talk.picks.length ? `${talk.picks.length} 部合适` : '没有全都符合的';
+      $('ainote').textContent = [talk.missing.length && `网站上没找到，已去掉：${talk.missing.join('、')}`, talk.unchecked?.length && `没来得及核对：${talk.unchecked.join('、')}`].filter(Boolean).join('。');
+      return $('picks').replaceChildren(...talk.picks.map(aiCard));
+    }
+    $('aihead').textContent = site.known ? '为你挑的' : '想看点什么？';
+    $('ainote').textContent = site.note || '在聊天框里说一句。给看过的片子打几个分，这里就会按你的档案推荐。';
+    if (!prefs) return;
+    const kind = prefs.kinds[0] || '动漫';
+    const showSite = () => {
+      const shows = site.shows.slice(site.from || 0).filter((s) => !markOf(s.title).seen && !markOf(s.title).skip);
+      $('picks').replaceChildren(...shows.map(aiCard));
+      drawFurther();
+    };
+    if (site.shows.length && site.kind === kind && site.known === enough()) return showSite();
+    $('picks').replaceChildren(...Array.from({ length: 10 }, () => el('i', { className: 'ghost' })));
+    try {
+      const next = { shows: [], kind, known: enough(), note: '' }, theirs = official(next, 27);
+      theirs.catch(() => {});  // reported where it is awaited
+      const mine = next.known && await api('home');
+      let picks = mine ? mine.picks : [];
+      if (mine) next.note = mine.reply;
+      if (mine && !picks.length) {
+        picks = (await api('home/genres?page=1').catch(() => ({ shows: [] }))).shows;
+        Object.assign(next, { genres: 1, note: GENRE_NOTE + (canAsk() ? 'AI 正在细看你的档案，大约半分钟后换成它挑的。' : '') });
+      }
+      next.shows = mixed(picks, await theirs);
+      if (no !== aiNo) return;
+      site = next;
+      drawAi();
+      if (mine && mine.stale) refreshHome();
+    } catch (e) { console.error(e); if (no === aiNo) $('picks').replaceChildren(el('p', { className: 'soft' }, '推荐没拿到，不影响聊天。')); }
+  };
+
+  // ---- favorites ----
+  const favorites = () => Object.values(profile.marks).filter((m) => m.fav).sort((a, b) => b.fav - a.fav);
+  const countFavorites = () => { const n = favorites().length; $('favcount').textContent = n ? `${n} 部` : ''; };
+  // Not redrawn when a heart is clicked, so a slip can be undone where it happened.
+  const drawFavorites = () => {
+    countFavorites();
+    const all = favorites();
+    $('favlist').replaceChildren(...(all.length ? [el('div', { className: 'wall' }, ...all.map(shelfCard))]
+      : [el('p', {}, '还没有收藏。点海报右上角的 ♡，片子就会放在这里。'), el('br'), el('button', { type: 'button', className: 'main', onclick: () => go(home()) }, '去找片')]));
+  };
+
+  // ---- profile ----
+  let shelfBy = 0;  // 0: all, 1-5: that many stars, -1: not rated
+  const taste = (text, like) => tried(async () => { profile = await api('taste', { text, like }); drawProfile(); });
+  const count = (items) => { const n = {}; for (const i of items) if (i) n[i] = (n[i] || 0) + 1; return Object.entries(n).sort((a, b) => b[1] - a[1]); };
+  const meters = (title, rows) => {
+    const most = Math.max(1, ...rows.map(([, n]) => n));
+    return el('div', {}, el('h2', {}, title), ...rows.map(([label, n]) => { const bar = el('i'); bar.style.width = n / most * 100 + '%'; if (!n) bar.style.visibility = 'hidden'; return el('div', { className: 'meter' }, el('span', {}, label), el('div', { style: 'display:flex' }, bar), el('span', {}, n)); }));
+  };
+  const drawProfile = () => {
+    const all = Object.values(profile.marks), seen = all.filter((m) => m.seen).sort((a, b) => (b.stars || 0) - (a.stars || 0) || b.at - a.at), rated = seen.filter((m) => m.stars), skipped = all.filter((m) => m.skip), p = profile.portrait;
+    $('tally').textContent = seen.length ? `看过 ${seen.length} 部` + (rated.length ? `，平均 ${(rated.reduce((n, m) => n + m.stars, 0) / rated.length).toFixed(1)} 星` : '') : '';
+    const write = el('button', { type: 'button', className: p?.fresh ? '' : 'main', disabled: seen.length < 3 || !canAsk() || writing, onclick: portrait }, writing ? '正在写，要十几秒…' : p ? '重新写一份' : '让 AI 写我的口味');
+    $('portrait').replaceChildren(el('p', { className: 'say' }, p?.summary || (seen.length < 3 ? `标记并评分 3 部看过的片子，AI 就能写出你的口味。现在有 ${seen.length} 部。` : '记录够了，可以让 AI 写一段你的口味。')),
+      el('div', { className: 'row' }, write, p && !p.fresh ? el('span', {}, '你之后又改过记录，可以更新一下。') : ''));
+    const typed = $('taste')?.value || '', input = el('input', { id: 'taste', placeholder: '自己加一个，如：慢节奏', ariaLabel: '自己加一个喜好', maxLength: 20, value: typed, autocomplete: 'off' });
+    const add = (like) => () => { const t = input.value.trim(); if (t) { input.value = ''; taste(t, like)(); } };
+    const form = el('form', { id: 'add', onsubmit: (e) => { e.preventDefault(); add(true)(); } }, input, el('button', {}, '喜欢'), el('button', { type: 'button', onclick: add(false) }, '不喜欢'));
+    const words = (key, title, like) => {
+      const ideas = (p?.[key] || []).filter((t) => !profile.likes.includes(t) && !profile.dislikes.includes(t));
+      return el('div', {}, el('h2', {}, title), el('div', { className: 'row', style: 'gap:8px' }, ...(profile[key].length ? profile[key].map((t) => el('button', { type: 'button', ariaLabel: `删掉“${t}”`, onclick: taste(t, null) }, t, ' ×')) : [el('span', { className: 'soft' }, '还没有')])),
+        like ? form : '',
+        ideas.length ? el('div', { className: 'row ideas', style: 'gap:8px' }, el('span', { className: 'soft' }, 'AI 建议'), ...ideas.map((t) => el('button', { type: 'button', ariaLabel: `加上“${t}”`, onclick: taste(t, like) }, '＋ ' + t))) : '');
+    };
+    const genres = count(seen.flatMap((m) => (m.genre || '').split(/\s+/))).slice(0, 6);
+    $('stats').replaceChildren(words('likes', '喜欢', true), words('dislikes', '不喜欢', false),
+      ...(rated.length ? [meters('评分', [5, 4, 3, 2, 1].map((n) => [`${n} 星`, rated.filter((m) => m.stars === n).length]))] : []),
+      ...(genres.length ? [meters('看得最多的类型', genres)] : []));
+    const tabs = [[0, '全部'], ...[5, 4, 3, 2, 1].map((n) => [n, `${n} 星`]), [-1, '没评分']].filter(([n]) => !n || seen.some((m) => (m.stars || -1) === n));
+    if (!tabs.some(([n]) => n === shelfBy)) shelfBy = 0;
+    $('shelf').replaceChildren(el('h2', { style: 'margin-bottom:18px' }, '看过的'),
+      ...(seen.length ? [el('div', { className: 'chips', style: 'margin-bottom:24px' }, ...tabs.map(([n, label]) => choice(label, n === shelfBy, () => { shelfBy = n; drawProfile(); }, 'shelf' + n))),
+        el('div', { className: 'wall' }, ...seen.filter((m) => !shelfBy || (m.stars || -1) === shelfBy).map(shelfCard))]
+        : [el('p', {}, '还没有。每部片子下面都有“看过”和五颗星，点了就会记在这里。'), el('br'), el('button', { type: 'button', className: 'main', onclick: () => go(home()) }, '去找看过的')]),
+      ...(skipped.length ? [el('h2', { style: 'margin:44px 0 18px' }, '不想看的'), el('div', { className: 'row', style: 'gap:8px' }, ...skipped.map((m) => el('button', { type: 'button', ariaLabel: `恢复《${m.title}》`, onclick: tried(() => mark(m, { skip: false })) }, m.title, ' ×')))] : []));
+  };
+  // Shows marked from the library have no site address yet, so opening one looks it up first.
+  const shelfCard = (m) => {
+    const c = poster(m, '', [m.genre, m.year].filter(Boolean).join('，'));
+    if (!m.key) { c.querySelector('.open').onclick = () => findMore(m.title); c.replaceChild(marks(m, { download: () => findMore(m.title) }), c.lastChild); }
+    return c;
+  };
+  let writing = false;
+  const portrait = async () => {
+    writing = true; drawProfile();
+    try { profile = await api('portrait', {}); } catch (e) { say(e.message); }
+    writing = false; if (view() === 'profile') drawProfile();
+  };
 
   (async () => {
     try { info = await api('info'); } catch (e) { say(e.message); }
     $('where').textContent = `来源 ${info.domain}，保存在 ${info.folder}`;
     try { ({ values: prefs, choices } = await api('settings')); } catch { /* already said */ }
-    siteLink(); route(); poll();
+    try { profile = await api('profile'); } catch { /* already said */ }
+    try { brain = await api('brain'); } catch { /* already said */ }
+    setMode(mode); drawBrain(); siteLink(); route(); poll();
   })();
 }
 </script>
