@@ -227,3 +227,4 @@ reference/
 downloads/
 *.ts
 *.mp4
+.DS_Store

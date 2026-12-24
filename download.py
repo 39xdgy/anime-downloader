@@ -71,6 +71,11 @@ def safe_name(text):
     return re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", text).strip(" .") or "untitled"
 
 
+def episode_path(output, title, name):
+    folder = safe_name(title)
+    return output / folder / f"{folder} - {safe_name(name)}.mp4"
+
+
 def parse_playlist(text, base_url):
     """Return (segment URLs, total seconds) of an HLS media playlist."""
     key = re.search(r"#EXT-X-KEY:METHOD=([^,\s]+)", text)
@@ -117,6 +122,8 @@ def search(title):
             "kind": r.get("atypeName") or "",
             "year": (r.get("postTime") or "")[:4],
             "status": r.get("lastName") or "",
+            # The "…s.gif" thumbnails it returns are mostly 404; the full image is not.
+            "image": re.sub(r"s(\.\w+)$", r"\1", r.get("imgPath") or ""),
         }
         for r in (info[0].get("result") or [] if info else [])
     ]
@@ -208,8 +215,17 @@ def video_seconds(path):
         return 0.0
 
 
-def save_episode(playlist_text, playlist_url, target):
-    """Download every segment, join them, and only then create `target`."""
+def print_progress(done, total):
+    if sys.stdout.isatty():
+        end = "\r" + " " * 30 + "\r" if done == total else ""
+        print(f"\r    {done}/{total} 分片{end}", end="", flush=True)
+
+
+def save_episode(playlist_text, playlist_url, target, progress=print_progress):
+    """Download every segment, join them, and only then create `target`.
+
+    `progress(done, total)` runs after each segment; raising from it cancels.
+    """
     urls, seconds = parse_playlist(playlist_text, playlist_url)
     target.parent.mkdir(parents=True, exist_ok=True)
     joined = target.with_suffix(".part.ts")
@@ -220,10 +236,7 @@ def save_episode(playlist_text, playlist_url, target):
             # map() keeps the order and re-raises the first failure
             for done, body in enumerate(pool.map(fetch, urls), 1):
                 out.write(body)
-                if sys.stdout.isatty():
-                    print(f"\r    {done}/{len(urls)} 分片", end="", flush=True)
-        if sys.stdout.isatty():
-            print("\r" + " " * 30 + "\r", end="")
+                progress(done, len(urls))
         result = subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-i", str(joined), "-c", "copy",
              "-movflags", "+faststart", str(remuxed)],
@@ -282,9 +295,8 @@ def run(args):
         if not selected:
             raise DownloadError(f"没有符合 {args.episodes} 的集数，用 --list 看全部")
 
-        folder = args.output / safe_name(show["title"])
         for e in selected:
-            target = folder / f"{safe_name(show['title'])} - {safe_name(e['name'])}.mp4"
+            target = episode_path(args.output, show["title"], e["name"])
             if target.exists():
                 print(f"  {e['name']}  已存在，跳过")
                 continue
@@ -297,7 +309,7 @@ def run(args):
                 continue
             size = target.stat().st_size / 1e6
             print(f"  {e['name']}  完成  {size:.0f} MB，用时 {time.monotonic() - started:.0f} 秒")
-        print(f"\n保存在 {folder}")
+        print(f"\n保存在 {target.parent}")
     if failed:
         print(f"失败 {len(failed)} 集：{'、'.join(failed)}。重新运行同一条命令会只补这些。")
     return 1 if failed else 0

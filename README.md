@@ -6,7 +6,16 @@
 
 需要 [uv](https://docs.astral.sh/uv/)、Google Chrome 和 ffmpeg（`brew install ffmpeg`）。依赖由 `uv run` 自动安装。
 
-## 用法
+## 网页版
+
+```
+uv run app.py
+```
+
+会自动打开 http://127.0.0.1:8765 ，可以搜索、选集、看下载进度、播放已下载的集数。只有本机能访问，按 Ctrl+C 退出。
+搜索失败时，可以点“去酷播搜”在网站上找。
+
+## 命令行用法
 
 ```
 uv run download.py "鬼灭之刃" --list             # 只看有哪些集

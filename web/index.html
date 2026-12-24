@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动漫下载器</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #131416; --panel: #1d1f23; --tint: #10303d; --ink: #f3f2ee; --soft: #b4b8c0;
+  --line: #494d56; --accent: #d42a14; --bad: #ff917c;
+  --num: 'Barlow Condensed', 'PingFang SC', sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif; display: flex; flex-direction: column; min-height: 100%; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 36px; line-height: 1.15; font-weight: 800; }
+h2 { font-size: 21px; line-height: 1.3; font-weight: 800; }
+button, input { font: inherit; color: inherit; }
+button { flex: none; white-space: nowrap; height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 4px; background: transparent; font-weight: 600; cursor: pointer; }
+button:hover:not(:disabled) { background: #2b2e34; }
+button:disabled { cursor: default; opacity: .55; }
+button.main { border-color: var(--accent); background: var(--accent); color: #fff; }
+button.main:hover:not(:disabled) { background: #b92210; }
+button.link { border: 0; padding: 0 8px; }
+button.link, a { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+input { width: 100%; height: 48px; padding: 0 14px; border: 2px solid var(--ink); border-radius: 4px; background: var(--bg); }
+input::placeholder { color: #8f949d; }
+:focus-visible { outline: 3px solid #7fd0ee; outline-offset: 2px; }
+.soft { color: var(--soft); font-size: 14px; }
+.bad { color: var(--bad); }
+.pad { padding-inline: clamp(16px, 3vw, 40px); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.grow { flex: 1 1 200px; }
+[hidden] { display: none !important; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding-block: 12px; border-bottom: 3px solid var(--ink); }
+header b { font-size: 21px; font-weight: 800; margin-right: auto; }
+nav { display: flex; gap: 4px; }
+nav button { border: 0; }
+nav button[aria-current] { background: var(--ink); color: var(--bg); }
+nav span { display: inline-block; margin-left: 8px; min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: #fff; font-size: 13px; line-height: 22px; }
+main { flex: 1; }
+
+#search { display: flex; flex-wrap: wrap; }
+.find { flex: 1 1 380px; background: var(--tint); padding-block: 24px 32px; display: flex; flex-direction: column; gap: 14px; }
+.find form { display: flex; gap: 8px; }
+.find form button { height: 48px; }
+.show { display: flex; align-items: center; gap: 14px; width: 100%; height: auto; padding: 8px; border-color: transparent; background: var(--bg); text-align: left; white-space: normal; }
+.show[aria-pressed=true] { border-color: var(--ink); }
+.show + .show { margin-top: 6px; }
+.show b { display: block; line-height: 1.3; }
+.art { flex: none; width: 52px; height: 70px; border-radius: 2px; object-fit: cover; background: radial-gradient(circle, #6b7079 1.3px, transparent 1.5px) 0 0/6px 6px, #26292e; }
+.pick { flex: 999 1 540px; display: flex; flex-direction: column; }
+.head { display: flex; align-items: center; gap: 24px; padding-block: 24px; border-bottom: 3px solid var(--ink); background: radial-gradient(circle, #34373e 1.2px, transparent 1.4px) 0 0/7px 7px; }
+.head .art { width: 108px; height: 146px; border: 3px solid var(--ink); }
+.head div { background: var(--bg); padding: 4px 12px 4px 0; }
+.body { flex: 1; padding-block: 22px; display: flex; flex-direction: column; gap: 16px; }
+.eps { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; max-height: 52vh; overflow-y: auto; padding: 4px; }
+.eps button { height: 64px; padding: 0 4px; font: 700 26px/1 var(--num); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden; }
+.eps button.long { font-size: 17px; }
+.eps small { font: 500 13px/1 'PingFang SC', sans-serif; }
+.eps button[aria-pressed=true], .eps button[aria-pressed=true]:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.eps button:disabled { background: #2b2e34; border-color: #2b2e34; color: var(--soft); opacity: 1; }
+.bar { position: sticky; bottom: 0; background: var(--bg); border-top: 3px solid var(--ink); padding-block: 14px; }
+.bar .main { height: 52px; padding: 0 30px; font-size: 18px; font-weight: 800; }
+
+.band { background: var(--tint); border-bottom: 3px solid var(--ink); padding-block: 30px; display: flex; flex-direction: column; gap: 20px; align-items: stretch; }
+.big { font: 700 72px/.85 var(--num); }
+#segs { display: grid; gap: 3px; }
+#segs i { aspect-ratio: 1; border: 1px solid #4b7c8f; }
+#segs .on { background: var(--ink); border-color: var(--ink); }
+#segs .now { background: var(--accent); border-color: var(--accent); }
+.list { padding-block: 22px 40px; }
+.item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 56px; border-bottom: 1px solid var(--line); }
+.item > b { font: 700 25px var(--num); min-width: 44px; }
+
+.cards { padding-block: 30px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 24px; }
+article { border: 3px solid var(--ink); border-radius: 4px; background: var(--panel); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.play { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; max-height: 210px; overflow-y: auto; padding: 4px; }
+.play button { padding: 0 4px; border: 1px solid var(--line); font: 700 20px var(--num); overflow: hidden; }
+footer { padding-block: 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 24px; }
+footer span { overflow-wrap: anywhere; }
+#toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 12px 20px; border-radius: 4px; background: var(--ink); color: var(--bg); z-index: 9; }
+</style>
+</head>
+<body>
+<header class="pad"><b>动漫下载器</b><nav aria-label="主导航" id="nav"></nav></header>
+
+<main id="search">
+  <section class="find pad" aria-label="搜索">
+    <form id="form" role="search"><input id="q" type="search" aria-label="片名" placeholder="输入片名，例如 鬼灭之刃" autocomplete="off" autofocus><button class="main">搜索</button></form>
+    <div class="row soft"><span class="grow" id="found" role="status">搜索结果来自网站，实时查询。</span><a id="site" target="_blank" rel="noopener noreferrer">去酷播搜</a></div>
+    <div id="shows"></div>
+  </section>
+  <section class="pick" aria-label="选集">
+    <div id="none" class="pad body"><h1>想看什么？</h1><p class="soft">在左边搜片名，选一部，再挑集数。</p></div>
+    <div id="chosen" class="pick" hidden>
+      <div class="head pad"><img class="art" id="art" alt="" referrerpolicy="no-referrer"><div><h1 id="title"></h1><span class="soft" id="meta"></span></div></div>
+      <div class="body pad">
+        <div class="row" style="align-items:flex-end"><label class="grow">要下载的集数<input id="range" placeholder="1-3, 8" autocomplete="off"></label><button id="rest">选全部未下载</button><button class="link" id="wipe">清空</button></div>
+        <div class="soft" id="note" role="status"></div>
+        <div class="eps" id="eps"></div>
+      </div>
+      <div class="bar pad row"><div class="grow"><b id="sum"></b><div class="soft">按每集约 92 MB、15 秒估算，片长不同会有出入</div></div><button class="main" id="go"></button></div>
+    </div>
+  </section>
+</main>
+
+<main id="downloads" hidden>
+  <div id="idle" class="band pad" style="border:0;background:none"><h1>还没有下载任务</h1><p>搜一部片子，选好集数，进度会显示在这里。</p></div>
+  <div id="busy" hidden>
+    <section class="band pad" aria-label="正在下载">
+      <div class="row" style="align-items:flex-end"><div class="grow"><div id="phase"></div><h1 id="now"></h1></div><div class="big" id="pct"></div><button id="pause"></button></div>
+      <div id="segs" aria-hidden="true"></div>
+      <div class="soft" id="segtext"></div>
+    </section>
+    <section class="list pad" aria-label="队列"><div class="row"><h2 class="grow" id="left"></h2><button class="link" id="clear">清除已完成</button></div><div id="items"></div></section>
+  </div>
+</main>
+
+<main id="library" hidden>
+  <div class="band pad"><div class="row" style="align-items:flex-end"><h1 class="grow">片库</h1><div class="big" style="font-size:42px" id="total"></div></div></div>
+  <div class="cards pad" id="cards"></div>
+</main>
+
+<footer class="pad soft"><span id="where"></span><span>未登录，只下载免费清晰度</span></footer>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  // Text always goes in through textContent: titles come from the website.
+  const el = (tag, props = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) k in n ? (n[k] = v) : n.setAttribute(k, v);
+    n.append(...kids.filter((k) => k !== '' && k != null));
+    return n;
+  };
+  const api = async (path, body) => {
+    let r;
+    try {
+      r = await fetch('/api/' + path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    } catch { throw new Error('连不上本地程序，确认 app.py 还在运行'); }
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    return data;
+  };
+  const size = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB');
+  const time = (s) => (s < 60 ? `${s} 秒` : `${Math.round(s / 60)} 分钟`);
+  let toastTimer;
+  const say = (text) => { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => ($('toast').hidden = true), 4000); };
+  const tried = (fn) => async (...a) => { try { await fn(...a); } catch (e) { say(e.message); } };
+
+  let info = { site: '', domain: '', folder: '' }, state = { paused: false, items: [] };
+  let show = null, eps = [], sel = new Set(), searchNo = 0, showNo = 0, timer;
+
+  // ---- views ----
+  const VIEWS = [['search', '搜索'], ['downloads', '下载'], ['library', '片库']];
+  const view = () => (VIEWS.some(([v]) => '#' + v === location.hash) ? location.hash.slice(1) : 'search');
+  const drawNav = () => {
+    const left = state.items.filter((i) => ['wait', 'active'].includes(i.status)).length;
+    $('nav').replaceChildren(...VIEWS.map(([v, label]) => {
+      const b = el('button', { type: 'button', onclick: () => (location.hash = v) }, label, v === 'downloads' && left ? el('span', {}, left) : '');
+      if (v === view()) b.setAttribute('aria-current', 'page');
+      return b;
+    }));
+  };
+  const route = () => {
+    for (const [v] of VIEWS) $(v).hidden = v !== view();
+    drawNav();
+    if (view() === 'library') drawLibrary();
+    if (view() === 'search' && show) loadEpisodes(false);
+  };
+  addEventListener('hashchange', route);
+
+  // ---- search ----
+  const siteLink = () => ($('site').href = $('q').value.trim() ? `${info.site}/search/${encodeURIComponent($('q').value.trim())}` : info.site);
+  const search = async () => {
+    const q = $('q').value.trim(), no = ++searchNo;
+    siteLink();
+    if (!q) return;
+    $('found').className = 'grow'; $('found').textContent = '搜索中…';
+    try {
+      const shows = await api('search?q=' + encodeURIComponent(q));
+      if (no !== searchNo) return;
+      $('found').textContent = shows.length ? `找到 ${shows.length} 部` : '没有搜到，换个名字，或者去网站上搜。';
+      $('shows').replaceChildren(...shows.map((s) => {
+        const b = el('button', { type: 'button', className: 'show', onclick: () => choose(s) },
+          el('img', { className: 'art', alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', src: s.image, onerror() { this.removeAttribute('src'); } }),
+          el('span', {}, el('b', {}, s.title), el('span', { className: 'soft' }, [s.kind, s.year, s.status].filter(Boolean).join('，'))));
+        b.dataset.key = s.key;
+        b.setAttribute('aria-pressed', show?.key === s.key);
+        return b;
+      }));
+    } catch (e) {
+      if (no !== searchNo) return;
+      $('found').className = 'grow bad';
+      $('found').textContent = `搜索失败：${e.message}。可以先去网站上搜。`;
+    }
+  };
+  let typing;
+  $('form').onsubmit = (e) => { e.preventDefault(); clearTimeout(typing); search(); };
+  $('q').oninput = (e) => { siteLink(); clearTimeout(typing); if (!e.isComposing) typing = setTimeout(search, 500); };
+  $('q').addEventListener('compositionend', () => { clearTimeout(typing); typing = setTimeout(search, 500); });
+
+  // ---- episodes ----
+  const choose = (s) => {
+    show = s; eps = []; sel = new Set();
+    for (const b of $('shows').children) b.setAttribute('aria-pressed', b.dataset.key === s.key);
+    $('none').hidden = true; $('chosen').hidden = false;
+    $('title').textContent = s.title;
+    $('meta').textContent = [s.kind, s.year, s.status].filter(Boolean).join('，');
+    $('art').src = s.image; $('range').value = '';
+    drawEpisodes();
+    loadEpisodes(true);
+    if (innerWidth < 960) $('chosen').scrollIntoView();
+  };
+  const loadEpisodes = async (first) => {
+    const no = ++showNo;
+    if (first) $('note').textContent = '正在读取剧集列表…';
+    try {
+      const list = await api(`episodes?key=${encodeURIComponent(show.key)}&title=${encodeURIComponent(show.title)}`);
+      if (no !== showNo) return;
+      eps = list;
+      if (first && eps.length === 1 && free(eps[0])) sel.add(eps[0].key);
+      drawEpisodes();
+    } catch (e) {
+      if (no === showNo) { $('note').className = 'bad'; $('note').textContent = e.message; }
+    }
+  };
+  const queued = (e) => state.items.some((i) => i.key === e.key && ['wait', 'active'].includes(i.status));
+  const free = (e) => !e.have && !queued(e);
+  const compress = (nums) => {
+    const out = [];
+    for (let i = 0; i < nums.length; i++) { let j = i; while (nums[j + 1] === nums[j] + 1) j++; out.push(j > i ? `${nums[i]}-${nums[j]}` : nums[i]); i = j; }
+    return out.join(', ');
+  };
+  const parse = (text) => {
+    const spans = [];
+    for (const p of text.split(/[,，、]/)) {
+      if (!p.trim()) continue;
+      const m = p.match(/^\s*(\d+)\s*(?:[-–~]\s*(\d+)\s*)?$/);
+      if (!m) return null;
+      spans.push([+m[1], +(m[2] || m[1])]);
+    }
+    return (n) => n != null && spans.some(([a, b]) => n >= a && n <= b);
+  };
+  const syncRange = () => ($('range').value = compress([...new Set(eps.filter((e) => sel.has(e.key) && e.number != null).map((e) => e.number))].sort((a, b) => a - b)));
+  const drawEpisodes = (problem) => {
+    sel = new Set(eps.filter((e) => sel.has(e.key) && free(e)).map((e) => e.key));
+    const top = $('eps').scrollTop, focus = document.activeElement?.dataset?.ep;
+    $('eps').replaceChildren(...eps.map((e) => {
+      const tag = e.have ? '已有' : queued(e) ? '排队中' : '';
+      const b = el('button', { type: 'button', disabled: !!tag, title: e.name, className: e.name.length > 4 ? 'long' : '', onclick: () => { sel.has(e.key) ? sel.delete(e.key) : sel.add(e.key); syncRange(); drawEpisodes(); } }, e.name, tag ? el('small', {}, tag) : '');
+      b.setAttribute('aria-pressed', sel.has(e.key));
+      b.dataset.ep = e.key;
+      return b;
+    }));
+    $('eps').scrollTop = top;
+    if (focus) [...$('eps').children].find((b) => b.dataset.ep === focus)?.focus({ preventScroll: true });
+    const have = eps.filter((e) => e.have).length;
+    $('note').className = problem ? 'bad' : 'soft';
+    $('note').textContent = problem || (eps.length ? `共 ${eps.length} 集` + (have ? `，已下载 ${have} 集，不会重复下载` : '') : '');
+    $('sum').textContent = sel.size ? `约 ${size(sel.size * 92e6)}，大概 ${time(sel.size * 15)}` : '还没有选集数';
+    $('go').textContent = sel.size ? `下载 ${sel.size} 集` : '先选集数';
+    $('go').disabled = !sel.size;
+  };
+  $('range').oninput = () => {
+    const test = parse($('range').value);
+    sel = new Set(test ? eps.filter((e) => test(e.number)).map((e) => e.key) : []);
+    drawEpisodes(test ? '' : '看不懂这个集数，写成 1-3, 8 这样');
+  };
+  $('rest').onclick = () => { sel = new Set(eps.filter(free).map((e) => e.key)); syncRange(); drawEpisodes(); };
+  $('wipe').onclick = () => { sel.clear(); $('range').value = ''; drawEpisodes(); };
+  $('go').onclick = tried(async () => {
+    apply(await api('download', { key: show.key, title: show.title, episodes: eps.filter((e) => sel.has(e.key)).map(({ key, name }) => ({ key, name })) }));
+    sel.clear(); $('range').value = '';
+    location.hash = 'downloads';
+  });
+
+  // ---- downloads ----
+  const act = (path, body) => tried(async () => apply(await api(path, body)));
+  const drawDownloads = () => {
+    const by = (s) => state.items.filter((i) => i.status === s);
+    const cur = by('active')[0], wait = by('wait'), fail = by('fail'), done = by('done');
+    $('idle').hidden = !!state.items.length; $('busy').hidden = !state.items.length;
+    if (!state.items.length) return;
+    const left = wait.length + (cur ? 1 : 0), pct = cur ? (cur.total ? cur.done / cur.total : 0) : left ? 0 : 1;
+    $('phase').textContent = cur ? (state.paused ? '下完这一集就暂停' : cur.total && cur.done === cur.total ? '正在合并' : cur.total ? '正在下载' : '正在打开播放页') : left ? '已暂停' : '队列已结束';
+    $('now').textContent = cur ? `${cur.show} ${cur.name}` : left ? `还有 ${left} 集没下` : fail.length ? `完成 ${done.length} 集，失败 ${fail.length} 集` : `${done.length} 集全部下好了`;
+    $('pct').textContent = cur ? Math.round(pct * 100) + '%' : '';
+    $('pause').hidden = !left; $('pause').textContent = state.paused ? '继续' : '暂停';
+    $('pause').onclick = act('pause', { paused: !state.paused });
+    const total = cur?.total || 0;
+    $('segs').style.gridTemplateColumns = `repeat(auto-fill, minmax(${total > 240 ? 12 : 24}px, 1fr))`;
+    if ($('segs').children.length !== total) $('segs').replaceChildren(...Array.from({ length: total }, () => el('i')));
+    [...$('segs').children].forEach((c, i) => (c.className = i < cur.done ? 'on' : i < cur.done + 4 ? 'now' : ''));
+    $('segtext').textContent = total ? `${cur.done} / ${total} 个分片。全部到齐并核对时长后才保存成 mp4` : '';
+    $('left').textContent = `队列：剩 ${left} 集` + (fail.length ? `，${fail.length} 集失败` : '');
+    $('clear').hidden = !done.length;
+    $('items').replaceChildren(...state.items.map((i) => {
+      const text = { wait: '等待中', active: '下载中', cancel: '正在取消', done: `已保存，${size(i.size)}`, fail: i.error }[i.status];
+      const button = i.status === 'fail' ? ['重试', 'retry'] : i.status === 'wait' ? ['移除', 'remove'] : i.status === 'active' ? ['取消', 'remove'] : null;
+      return el('div', { className: 'item' }, el('b', {}, i.name), el('span', { className: 'grow' }, i.show), el('span', { className: i.status === 'fail' ? 'bad' : i.status === 'active' ? '' : 'soft' }, text),
+        button ? el('button', { type: 'button', className: 'link', ariaLabel: `${button[0]} ${i.name}`, onclick: act(button[1], { id: i.id }) }, button[0]) : '');
+    }));
+  };
+  $('clear').onclick = act('clear', {});
+
+  let seen = '';
+  const apply = (next) => {
+    const text = JSON.stringify(next);
+    if (text === seen) return;
+    const before = state.items.filter((i) => i.status === 'done').length;
+    seen = text; state = next;
+    drawNav(); drawDownloads();
+    if (view() === 'library' && state.items.filter((i) => i.status === 'done').length !== before) drawLibrary();
+  };
+  const poll = async () => {
+    clearTimeout(timer);
+    let wait = 3000;
+    try { apply(await api('state')); if (state.items.some((i) => i.status === 'active')) wait = 500; } catch { /* shown when the user acts */ }
+    timer = setTimeout(poll, wait);
+  };
+
+  // ---- library ----
+  const drawLibrary = tried(async () => {
+    const shows = await api('library');
+    $('total').textContent = shows.length ? `${shows.reduce((n, s) => n + s.episodes.length, 0)} 集，${size(shows.reduce((n, s) => n + s.size, 0))}` : '';
+    $('cards').replaceChildren(...(shows.length ? shows.map((s) => el('article', {},
+      el('div', {}, el('h2', {}, s.title), el('div', { className: 'soft' }, `${s.episodes.length} 集，${size(s.size)}。点集数播放`)),
+      el('div', { className: 'play' }, ...s.episodes.map((name) => el('button', { type: 'button', title: name, ariaLabel: `播放 ${name}`, onclick: tried(() => api('open', { title: s.title, name })) }, name))),
+      el('div', { className: 'row' }, el('button', { type: 'button', onclick: tried(() => api('open', { title: s.title })) }, '在访达中显示'),
+        el('button', { type: 'button', className: 'link', onclick: () => { $('q').value = s.title; location.hash = 'search'; search(); } }, '找更多集')))) : [el('p', {}, '还没有下载过。')]));
+  });
+
+  (async () => {
+    try { info = await api('info'); } catch (e) { say(e.message); }
+    $('where').textContent = `来源 ${info.domain}，保存在 ${info.folder}`;
+    siteLink(); route(); poll();
+  })();
+}
+</script>
+</body>
+</html>
