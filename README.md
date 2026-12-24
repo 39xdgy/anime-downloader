@@ -1,6 +1,6 @@
-# video-downloader
+# anime-downloader
 
-输入片名，把剧集保存成本地视频的 Python 脚本（重写 2025 年丢失的旧版）。
+输入片名，把动漫剧集保存成本地视频的 Python 脚本（重写 2025 年丢失的旧版）。
 
 ## 计划流程
 
