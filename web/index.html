@@ -63,11 +63,54 @@ main { flex: 1; }
 .under { margin: 14px 4px 32px; }
 .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(44%, 176px), 1fr)); gap: 28px 22px; transition: opacity .2s; }
 .wall.wait { opacity: .4; }
-.wall button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; height: auto; padding: 0; background: none; border-radius: 8px; text-align: left; white-space: normal; font-weight: 400; }
-.wall button:hover:not(:disabled) { background: none; }
-.wall button:hover .art { box-shadow: 0 0 0 4px var(--accent); }
-.wall b { display: block; margin-top: 12px; line-height: 1.35; font-weight: 600; }
-#shelf h2 { margin-bottom: 18px; }
+.wall button, .strip button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; height: auto; padding: 0; background: none; border-radius: 8px; text-align: left; white-space: normal; font-weight: 400; }
+.wall button:hover:not(:disabled), .strip button:hover:not(:disabled) { background: none; }
+.wall button:hover .art, .strip button:hover .art { box-shadow: 0 0 0 4px var(--accent); }
+.wall b, .strip b { display: block; margin-top: 12px; line-height: 1.35; font-weight: 600; }
+#home section { margin-top: 44px; }
+#home section:first-of-type { margin-top: 0; }
+#home h2 { margin-bottom: 18px; }
+#kinds { margin-bottom: 26px; }
+/* ten in a row on a wide screen, a sideways strip on a narrow one */
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: max(114px, (100% - 144px) / 10); gap: 16px; overflow-x: auto; margin: -6px; padding: 6px 6px 12px; scrollbar-width: thin; scrollbar-color: var(--raise) transparent; }
+.strip b { font-size: 15px; }
+.rank { font: 400 44px/1 var(--title); color: var(--accent); margin-top: 10px; }
+.rank + b { margin-top: 2px; }
+.ghost { display: block; aspect-ratio: 7 / 10; border-radius: 8px; background: var(--panel); animation: breathe 1.2s ease-in-out infinite alternate; }
+
+/* categories */
+#browse .top { padding-bottom: 20px; }
+.filters { padding-block: 18px 22px; background: var(--panel); display: grid; gap: 6px; }
+.pickrow { display: grid; grid-template-columns: 52px 1fr; gap: 14px; }
+.pickrow > span { line-height: 36px; font-size: 14px; color: var(--soft); }
+.pickrow > div { display: flex; flex-wrap: wrap; gap: 2px; }
+.pickrow button { height: 36px; padding: 0 12px; background: none; font-size: 15px; font-weight: 400; border-radius: 8px; }
+.pickrow button[aria-pressed=true], .pickrow button[aria-pressed=true]:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.pickrow button.link { color: var(--ink); }
+.found { padding-block: 24px 20px; min-height: 88px; }
+.more { padding-block: 32px 56px; display: flex; justify-content: center; }
+
+/* watching */
+#watch { background: #000; }
+.screen { display: block; width: 100%; height: min(calc(100vh - 210px), 56.25vw); min-height: 220px; background: #000; outline: 0; }
+.under-screen { background: var(--bg); padding-block: 22px 56px; min-height: 180px; display: flex; flex-direction: column; gap: 20px; }
+.under-screen .grow { flex-basis: 170px; }
+.under-screen h1 { font-size: clamp(28px, 3.4vw, 44px); }
+.play button { position: relative; }
+.play button[aria-current] { background: var(--accent); color: var(--on-accent); }
+.play button i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); }
+.play button[aria-current] i { background: var(--on-accent); }
+
+/* settings */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button[aria-pressed=true], .chips button[aria-pressed=true]:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+#settings .pad { max-width: none; }
+.set { display: grid; grid-template-columns: minmax(200px, 340px) 1fr; gap: 12px clamp(20px, 5vw, 72px); align-items: center; padding-block: 24px; border-top: 1px solid var(--raise); }
+.set b { font-size: 18px; }
+.set input { appearance: none; width: 58px; height: 34px; padding: 0; margin: 0; border: 0; border-radius: 17px; background: var(--raise); cursor: pointer; position: relative; }
+.set input::after { content: ''; position: absolute; inset: 4px auto 4px 4px; width: 26px; border-radius: 13px; background: var(--ink); transition: translate .15s; }
+.set input:checked { background: var(--accent); }
+.set input:checked::after { translate: 24px; background: var(--on-accent); }
 
 /* one show: the poster hangs off a band of its own colour */
 #show { padding-bottom: 0; }
@@ -82,7 +125,7 @@ main { flex: 1; }
 .eps button.long { font-size: 19px; }
 .eps small { font: 500 13px/1 'PingFang SC', sans-serif; }
 .eps button[aria-pressed=true], .eps button[aria-pressed=true]:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
-.eps button:disabled { background: none; box-shadow: inset 0 0 0 1px oklch(.42 .04 var(--h)); color: var(--soft); }
+.eps button:disabled, .eps button.have { background: none; box-shadow: inset 0 0 0 1px oklch(.42 .04 var(--h)); color: var(--soft); }
 .eps i { height: 64px; border-radius: 10px; background: var(--panel); animation: breathe 1.2s ease-in-out infinite alternate; }
 @keyframes breathe { to { opacity: .45; } }
 .bar { position: sticky; bottom: 0; background: var(--panel); padding-block: 14px; }
@@ -126,8 +169,13 @@ footer span { overflow-wrap: anywhere; }
   .body label { flex-basis: 100%; }
   .bar .grow { flex-basis: 130px; }
   .bar .main { padding: 0 22px; }
+  .set { grid-template-columns: 1fr; }
+  .pickrow { grid-template-columns: 36px 1fr; gap: 8px; }
+  .pickrow > div { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; }
+  .pickrow > div.open { flex-wrap: wrap; }
   nav { gap: 0; }
-  nav button { padding: 0 11px; }
+  nav button { padding: 0 7px; }
+  header b { font-size: 22px; }
   nav span { margin-left: 5px; }
   header { column-gap: 8px; }
   .now > div { grid-template-columns: 1fr; }
@@ -144,7 +192,16 @@ footer span { overflow-wrap: anywhere; }
   <form id="form" role="search"><input id="q" type="search" aria-label="片名" placeholder="想看什么？输入片名" autocomplete="off" autofocus><button class="main">搜索</button></form>
   <div class="row soft under"><span id="found" role="status">边打字边搜，结果直接来自网站。</span><a id="site" target="_blank" rel="noopener noreferrer">去酷播搜</a></div>
   <div id="shows" class="wall"></div>
-  <section id="shelf" hidden><h2>片库里的</h2><div class="wall" id="owned"></div></section>
+  <div id="home"><div id="kinds" class="chips" role="group" aria-label="推荐类型"></div><div id="feed"></div></div>
+</main>
+
+<main id="browse" hidden>
+  <div class="top pad"><h1>分类</h1></div>
+  <div class="pad" style="padding-bottom:20px"><div class="chips" id="bkinds" role="group" aria-label="版块"></div></div>
+  <div class="filters pad" id="filters"></div>
+  <div class="row found pad"><span id="count" role="status"></span><button class="link" id="reset">清除筛选</button></div>
+  <div class="pad"><div class="wall" id="grid"></div></div>
+  <div class="more pad"><button id="more" hidden></button></div>
 </main>
 
 <main id="show" hidden style="display:flex;flex-direction:column">
@@ -180,6 +237,21 @@ footer span { overflow-wrap: anywhere; }
   <div class="pad" id="cards"></div>
 </main>
 
+<main id="watch" hidden>
+  <video class="screen" id="screen" controls playsinline preload="metadata"></video>
+  <div class="under-screen pad">
+    <div class="row"><div class="grow"><h1 id="playing" tabindex="-1"></h1><div class="soft" id="playnote" role="status"></div></div><div class="row" style="flex:none"><button id="prev">上一集</button><button id="next">下一集</button></div></div>
+    <div class="play" id="playlist"></div>
+    <div class="row"><button class="link" id="toshelf">返回片库</button><span class="soft">空格 播放或暂停，← → 快退快进 10 秒，F 全屏</span></div>
+  </div>
+</main>
+
+<main id="settings" hidden>
+  <div class="top pad"><h1>设置</h1></div>
+  <div class="pad" id="options"></div>
+  <p class="soft pad" style="padding-block:8px 48px">推荐来自酷播给未登录访客的公共榜单，每 3 小时更新一次。设置只保存在这台电脑上。</p>
+</main>
+
 <footer class="pad soft"><span id="where"></span><span>未登录，只下载免费清晰度</span></footer>
 <div id="toast" role="status" hidden></div>
 
@@ -208,7 +280,7 @@ footer span { overflow-wrap: anywhere; }
   const say = (text) => { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => ($('toast').hidden = true), 4000); };
   const tried = (fn) => async (...a) => { try { await fn(...a); } catch (e) { say(e.message); } };
 
-  let info = { site: '', domain: '', folder: '' }, state = { paused: false, items: [] };
+  let info = { site: '', domain: '', folder: '', kinds: [], filters: {} }, state = { paused: false, items: [] };
   // ---- posters ----
   // The library only knows titles, so remember which poster belongs to which.
   const saved = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -249,17 +321,18 @@ footer span { overflow-wrap: anywhere; }
   let show = null, eps = [], sel = new Set(), searchNo = 0, showNo = 0, timer;
 
   // ---- views ----
-  const VIEWS = [['search', '搜索'], ['downloads', '下载'], ['library', '片库']];
+  const VIEWS = [['search', '搜索'], ['browse', '分类'], ['downloads', '下载'], ['library', '片库'], ['settings', '设置']];
   // '#/show', not '#show': a hash equal to an element id makes the browser scroll there.
   const go = (v) => { location.hash = '/' + v; };
   const view = () => {
     const v = location.hash.slice(2);
-    return VIEWS.some(([x]) => x === v) || (v === 'show' && show) ? v : 'search';
+    return VIEWS.some(([x]) => x === v) || (v === 'show' && show) || (v === 'watch' && now) ? v : 'search';
   };
-  let shown = '', navKey = '', resultsAt = 0;
+  let shown = '', navKey = '', origin = 'search';
+  const scrolled = {};  // so coming back from a show lands where you left
   const drawNav = () => {
     const left = state.items.filter((i) => ['wait', 'active'].includes(i.status)).length;
-    const at = view() === 'show' ? 'search' : view();
+    const at = view() === 'show' ? origin : view() === 'watch' ? 'library' : view();
     if (navKey === at + left) return;
     navKey = at + left;
     $('nav').replaceChildren(...VIEWS.map(([v, label]) => {
@@ -270,13 +343,16 @@ footer span { overflow-wrap: anywhere; }
   };
   const route = () => {
     if (shown === view()) return;
-    if (shown === 'search') resultsAt = scrollY;
+    scrolled[shown] = scrollY;
     shown = view();
-    for (const v of ['search', 'show', 'downloads', 'library']) $(v).hidden = v !== shown;
+    for (const v of ['search', 'browse', 'watch', 'show', 'downloads', 'library', 'settings']) $(v).hidden = v !== shown;
     drawNav();
-    scrollTo(0, shown === 'search' ? resultsAt : 0);
+    scrollTo(0, (shown === 'search' || shown === 'browse') && scrolled[shown] || 0);
+    if (shown === 'watch') startWatching(); else $('screen').pause();
     if (shown === 'library') drawLibrary();
-    if (shown === 'search') drawShelf();
+    if (shown === 'search') drawHome();
+    if (shown === 'browse' && !filter) startBrowse();
+    if (shown === 'settings') drawSettings();
     if (shown === 'show') loadEpisodes(!eps.length);
   };
   addEventListener('hashchange', route);
@@ -284,33 +360,160 @@ footer span { overflow-wrap: anywhere; }
   // ---- search ----
   const siteLink = () => ($('site').href = $('q').value.trim() ? `${info.site}/search/${encodeURIComponent($('q').value.trim())}` : info.site);
   const about = (s) => [s.kind, s.year, s.status].filter(Boolean).join('，');
-  /** With nothing searched yet, show what is already on disk. */
-  const drawShelf = async () => {
-    if ($('shows').children.length || $('q').value.trim()) return ($('shelf').hidden = true);
-    const shows = await api('library').catch(() => []);
-    if ($('q').value.trim()) return;
-    $('shelf').hidden = !shows.length;
-    $('owned').replaceChildren(...shows.map((s) => {
-      const img = art();
-      posterOf(s.title).then((src) => setArt(img, src));
-      return el('button', { type: 'button', onclick: () => (go('library')) }, img, el('b', {}, s.title), el('span', { className: 'soft' }, `${s.episodes.length} 集，${size(s.size)}`));
-    }));
+  const poster = (s, extra = '', meta = about(s)) => {
+    const img = art(s.image);
+    if (!s.image) posterOf(s.title).then((src) => setArt(img, src));
+    return el('button', { type: 'button', onclick: () => choose({ ...s, image: s.image || img.src }, img) }, img, extra, el('b', {}, s.title),
+      el('span', { className: 'soft' }, s.have ? '已下载过' : meta));
   };
+
+  // ---- home: recommendations ----
+  const LISTS = { hot: '热播榜', new: '最近更新', guess: '猜你喜欢' };
+  let prefs = null, choices = {}, kind = '', homeKey = '', homeNo = 0;
+  const section = (title, className, ...kids) => el('section', {}, el('h2', {}, title), el('div', { className }, ...kids));
+  const toSettings = () => el('button', { type: 'button', onclick: () => go('settings') }, '去设置');
+  const drawHome = async () => {
+    const idle = !$('q').value.trim();
+    $('home').hidden = !idle;
+    if (!idle || !prefs) return;
+    if (!prefs.kinds.includes(kind)) kind = prefs.kinds[0] || '';
+    $('kinds').hidden = prefs.kinds.length < 2;
+    $('kinds').replaceChildren(...prefs.kinds.map((k) => {
+      const b = el('button', { type: 'button', onclick: () => { kind = k; drawHome(); } }, k);
+      b.setAttribute('aria-pressed', k === kind);
+      return b;
+    }));
+    // Coming back from a show must not redraw (and lose the scroll position) for nothing.
+    const key = JSON.stringify([kind, prefs, state.items.filter((i) => i.status === 'done').length, Math.floor(Date.now() / 36e5)]);
+    if (key === homeKey) return;
+    homeKey = key;
+    const no = ++homeNo;
+    if (!kind || !prefs.lists.length) return $('feed').replaceChildren(el('p', { className: 'soft' }, '首页推荐已关闭。'), el('br'), toSettings());
+    $('feed').replaceChildren(...prefs.lists.map((l) => section(LISTS[l], l === 'guess' ? 'wall' : 'strip', ...Array.from({ length: l === 'guess' ? 12 : 10 }, () => el('i', { className: 'ghost' })))));
+    try {
+      const lists = await api('recommend?kind=' + encodeURIComponent(kind));
+      if (no !== homeNo) return;
+      const full = Object.entries(lists).filter(([, shows]) => shows.length);
+      $('feed').replaceChildren(...(full.length ? full.map(([l, shows]) => section(LISTS[l], l === 'guess' ? 'wall' : 'strip',
+        ...shows.map((s) => poster(s, l === 'hot' ? el('span', { className: 'rank', ariaLabel: `第 ${s.rank} 名` }, s.rank) : '')))) : [el('p', {}, '按现在的设置，没有可以推荐的片子。'), el('br'), toSettings()]));
+    } catch (e) {
+      if (no !== homeNo) return;
+      homeKey = '';
+      $('feed').replaceChildren(el('p', { className: 'bad' }, `推荐没拿到：${e.message}。搜索不受影响。`), el('br'), el('button', { type: 'button', onclick: drawHome }, '再试一次'));
+    }
+  };
+
+  // ---- categories ----
+  const ROWS = { genre: '分类', region: '地区', language: '语言', year: '年份', status: '状态', sort: '排序' };
+  const FEW = 24;  // some kinds have 70+ genres
+  let filter = null, genres = [], allGenres = false, page = 1, browseNo = 0, browseTimer;
+  const startBrowse = () => { filter = { kind: prefs?.kinds[0] || '动漫', sort: '人气' }; drawFilters(); loadBrowse(); };
+  const choice = (label, on, pick, opt) => {
+    const b = el('button', { type: 'button', onclick: pick }, label);
+    b.setAttribute('aria-pressed', on); b.dataset.opt = opt;
+    return b;
+  };
+  const setFilter = (name, value) => {
+    if (name === 'kind') { filter = { ...filter, kind: value, genre: '' }; genres = []; allGenres = false; } else filter = { ...filter, [name]: value };
+    drawFilters();
+    clearTimeout(browseTimer);
+    $('grid').classList.add('wait'); $('count').className = ''; $('count').textContent = '正在找…'; $('more').hidden = true;
+    browseNo++;
+    browseTimer = setTimeout(loadBrowse, 350);  // several quick picks make one request
+  };
+  const drawFilters = () => {
+    const focus = document.activeElement?.dataset?.opt, slid = Object.fromEntries([...$('filters').children].map((r) => [r.dataset.row, r.lastChild.scrollLeft]));
+    $('bkinds').replaceChildren(...info.kinds.map((k) => choice(k, filter.kind === k, () => setFilter('kind', k), 'kind' + k)));
+    $('filters').replaceChildren(...Object.entries(ROWS).map(([name, label]) => {
+      let options = name === 'genre' ? genres.map((g) => [g.id, g.name]) : info.filters[name].map((v) => [v, v]);
+      const tooMany = name === 'genre' && options.length > FEW;
+      if (tooMany && !allGenres) options = options.filter(([v], i) => i < FEW || v === filter.genre);
+      if (name !== 'sort') options.unshift(['', '全部']);
+      const row = el('div', { className: 'pickrow', role: 'group', ariaLabel: label }, el('span', {}, label),
+        el('div', { className: allGenres && name === 'genre' ? 'open' : '' }, ...options.map(([v, text]) => choice(text, (filter[name] || '') === v, () => setFilter(name, v), name + v)),
+          tooMany ? el('button', { type: 'button', className: 'link', onclick: () => { allGenres = !allGenres; drawFilters(); } }, allGenres ? '收起' : `全部 ${genres.length} 个`) : ''));
+      row.dataset.row = name;
+      return row;
+    }));
+    for (const r of $('filters').children) r.lastChild.scrollLeft = slid[r.dataset.row] || 0;
+    if (focus) $('browse').querySelector(`[data-opt="${focus}"]`)?.focus({ preventScroll: true });
+    $('reset').hidden = !['genre', 'region', 'language', 'year', 'status'].some((n) => filter[n]);
+  };
+  const loadBrowse = async (next = 1) => {
+    const no = ++browseNo;
+    if (next === 1 && !$('grid').children.length) $('grid').replaceChildren(...Array.from({ length: 12 }, () => el('i', { className: 'ghost' })));
+    $('count').className = '';
+    if (next === 1) $('count').textContent = '正在找…'; else { $('more').disabled = true; $('more').textContent = '加载中…'; }
+    try {
+      const r = await api('browse?' + new URLSearchParams({ ...filter, page: next }));
+      if (no !== browseNo) return;
+      page = next;
+      if (JSON.stringify(genres) !== JSON.stringify(r.genres)) { genres = r.genres; drawFilters(); }
+      const cards = r.shows.map((s) => poster(s, '', [s.genre, s.year, s.status, s.score && `${s.score} 分`].filter(Boolean).join('，')));
+      next === 1 ? $('grid').replaceChildren(...cards) : $('grid').append(...cards);
+      $('count').textContent = r.total ? `共 ${r.total} 部` : '没有符合的片子，少选几项试试。';
+      $('more').hidden = !r.shows.length || $('grid').children.length >= r.total;
+      $('more').textContent = '再看 36 部';
+    } catch (e) {
+      if (no !== browseNo) return;
+      if (next === 1) $('grid').replaceChildren();
+      $('count').className = 'bad'; $('count').textContent = `没拿到列表：${e.message}。`;
+      $('more').hidden = false; $('more').textContent = '再试一次';
+      page = next - 1;
+    } finally {
+      if (no === browseNo) { $('grid').classList.remove('wait'); $('more').disabled = false; }
+    }
+  };
+  $('more').onclick = () => loadBrowse(page + 1);
+  $('reset').onclick = () => { filter = { kind: filter.kind, sort: filter.sort }; setFilter('genre', ''); };
+
+  // ---- settings ----
+  const save = tried(async (change) => {
+    ({ values: prefs } = await api('settings', change));
+    drawSettings();
+    say('已保存');
+    if ($('q').value.trim()) search();
+  });
+  const drawSettings = () => {
+    if (!prefs) return;
+    const focus = document.activeElement?.dataset?.opt;
+    const chips = (name, label = (c) => c) => el('div', { className: 'chips' }, ...choices[name].map((c) => {
+      const on = prefs[name].includes(c);
+      const b = el('button', { type: 'button', onclick: () => save({ [name]: on ? prefs[name].filter((x) => x !== c) : [...prefs[name], c] }) }, label(c));
+      b.setAttribute('aria-pressed', on); b.dataset.opt = name + c;
+      return b;
+    }));
+    const toggle = (name, label) => {
+      const box = el('input', { type: 'checkbox', checked: prefs[name], ariaLabel: label, onchange: (e) => save({ [name]: e.target.checked }) });
+      box.setAttribute('role', 'switch'); box.dataset.opt = name;
+      return box;
+    };
+    const row = (title, hint, control) => el('div', { className: 'set' }, el('div', {}, el('b', {}, title), el('div', { className: 'soft' }, hint)), control);
+    $('options').replaceChildren(
+      row('想看的类型', '首页只推荐选中的类型。全不选就关闭推荐。', chips('kinds')),
+      row('地区', '没选中的地区不会出现在推荐里。', chips('regions')),
+      row('首页显示哪些榜单', '热播榜是网站的前 10 名。', chips('lists', (l) => LISTS[l])),
+      row('隐藏已下载的片子', '片库里有的，不再推荐。', toggle('hideOwned', '隐藏已下载的片子')),
+      row('搜索也按类型筛选', '搜索结果只显示上面选中的类型。', toggle('searchKinds', '搜索也按类型筛选')));
+    if (focus) $('options').querySelector(`[data-opt="${focus}"]`)?.focus();
+  };
+
   const search = async () => {
     const q = $('q').value.trim(), no = ++searchNo;
     siteLink();
-    if (!q) { $('shows').replaceChildren(); $('found').textContent = '边打字边搜，结果直接来自网站。'; return drawShelf(); }
+    if (!q) { $('shows').replaceChildren(); $('found').className = ''; $('found').textContent = '边打字边搜，结果直接来自网站。'; return drawHome(); }
+    $('home').hidden = true;
     $('found').className = ''; $('found').textContent = '搜索中…'; $('shows').classList.add('wait');
     try {
-      const shows = await api('search?q=' + encodeURIComponent(q));
+      const all = await api('search?q=' + encodeURIComponent(q));
       if (no !== searchNo) return;
-      $('found').textContent = shows.length ? `找到 ${shows.length} 部` : '没有搜到，换个名字，或者去网站上搜。';
+      const list = (shows) => $('shows').replaceChildren(...shows.map((s) => poster(s)));
+      const shows = prefs?.searchKinds && prefs.kinds.length ? all.filter((s) => prefs.kinds.includes(s.kind)) : all;
+      const cut = all.length - shows.length;
+      $('found').textContent = all.length ? `找到 ${shows.length} 部` + (cut ? `，按你的设置隐藏了 ${cut} 部其他类型` : '') : '没有搜到，换个名字，或者去网站上搜。';
+      if (cut) $('found').append(el('button', { type: 'button', className: 'link', onclick: () => { $('found').textContent = `找到 ${all.length} 部`; list(all); } }, '全部显示'));
       $('shows').classList.remove('wait');
-      $('shows').replaceChildren(...shows.map((s) => {
-        const img = art(s.image);
-        return el('button', { type: 'button', onclick: () => choose(s, img) }, img, el('b', {}, s.title), el('span', { className: 'soft' }, about(s)));
-      }));
-      drawShelf();
+      list(shows);
     } catch (e) {
       if (no !== searchNo) return;
       $('shows').classList.remove('wait');
@@ -330,6 +533,8 @@ footer span { overflow-wrap: anywhere; }
     $('title').textContent = s.title;
     $('meta').textContent = about(s);
     $('range').value = '';
+    origin = view() === 'browse' ? 'browse' : 'search';
+    $('back').textContent = origin === 'browse' ? '返回分类' : $('q').value.trim() ? '返回搜索结果' : '返回首页';
     setArt($('art'), s.image);
     drawEpisodes();
     const open = () => { from.style.viewTransitionName = ''; go('show'); route(); $('title').focus({ preventScroll: true }); };
@@ -339,12 +544,12 @@ footer span { overflow-wrap: anywhere; }
     } else open();
     tintFrom($('art'));
   };
-  $('back').onclick = () => (go('search'));
+  $('back').onclick = () => go(origin);
   const loadEpisodes = async (first) => {
     const no = ++showNo;
     if (first) {
       $('note').className = 'soft'; $('note').textContent = '正在读取剧集列表，要几秒钟…';
-      $('eps').replaceChildren(...Array.from({ length: Math.min(parseInt(show.status) || 1, 60) }, () => el('i')));
+      $('eps').replaceChildren(...Array.from({ length: Math.min(+(show.status.match(/\d+/)?.[0] ?? 1), 60) }, () => el('i')));
     }
     try {
       const list = await api(`episodes?key=${encodeURIComponent(show.key)}&title=${encodeURIComponent(show.title)}`);
@@ -378,8 +583,8 @@ footer span { overflow-wrap: anywhere; }
     sel = new Set(eps.filter((e) => sel.has(e.key) && free(e)).map((e) => e.key));
     const focus = document.activeElement?.dataset?.ep;
     $('eps').replaceChildren(...eps.map((e) => {
-      const tag = e.have ? '已有' : queued(e) ? '排队中' : '';
-      const b = el('button', { type: 'button', disabled: !!tag, title: e.name, className: e.name.length > 4 ? 'long' : '', onclick: () => { sel.has(e.key) ? sel.delete(e.key) : sel.add(e.key); syncRange(); drawEpisodes(); } }, e.name, tag ? el('small', {}, tag) : '');
+      const tag = e.have ? '播放' : queued(e) ? '排队中' : '';
+      const b = el('button', { type: 'button', disabled: !!tag && !e.have, title: e.name, className: (e.name.length > 4 ? 'long' : '') + (e.have ? ' have' : ''), onclick: () => { if (e.have) return watch(show.title, e.name); sel.has(e.key) ? sel.delete(e.key) : sel.add(e.key); syncRange(); drawEpisodes(); } }, e.name, tag ? el('small', {}, tag) : '');
       b.setAttribute('aria-pressed', sel.has(e.key));
       b.dataset.ep = e.key;
       return b;
@@ -387,7 +592,7 @@ footer span { overflow-wrap: anywhere; }
     if (focus) [...$('eps').children].find((b) => b.dataset.ep === focus)?.focus({ preventScroll: true });
     const have = eps.filter((e) => e.have).length;
     $('note').className = problem ? 'bad' : 'soft';
-    $('note').textContent = problem || (eps.length ? `共 ${eps.length} 集` + (have ? `，已下载 ${have} 集，不会重复下载` : '') : '');
+    $('note').textContent = problem || (eps.length ? `共 ${eps.length} 集` + (have ? `，已下载 ${have} 集，点一下就能看` : '') : '');
     const film = eps.length === 1;
     $('basis').textContent = film ? '电影比一集大得多，开始下载后才知道大小' : '按每集 100 MB、15 秒粗估，不同片子会有出入';
     $('sum').textContent = sel.size && film ? '只有一集，已选好' : sel.size ? `约 ${size(sel.size * 100e6)}，大概 ${time(sel.size * 15)}` : '还没有选集数';
@@ -437,9 +642,9 @@ footer span { overflow-wrap: anywhere; }
     listKey = key;
     $('items').replaceChildren(...state.items.map((i) => {
       const text = { wait: '等待中', active: '下载中', cancel: '正在取消', done: `已保存，${size(i.size)}`, fail: i.error }[i.status];
-      const button = i.status === 'fail' ? ['重试', 'retry'] : i.status === 'wait' ? ['移除', 'remove'] : i.status === 'active' ? ['取消', 'remove'] : null;
+      const button = i.status === 'fail' ? ['重试', 'retry'] : i.status === 'wait' ? ['移除', 'remove'] : i.status === 'active' ? ['取消', 'remove'] : i.status === 'done' ? ['播放', 'watch'] : null;
       return el('div', { className: 'item' }, el('b', {}, i.name), el('span', { className: 'grow' }, i.show), el('span', { className: i.status === 'fail' ? 'bad' : i.status === 'active' ? '' : 'soft' }, text),
-        button ? el('button', { type: 'button', className: 'link', ariaLabel: `${button[0]} ${i.name}`, onclick: act(button[1], { id: i.id }) }, button[0]) : '');
+        button ? el('button', { type: 'button', className: 'link', ariaLabel: `${button[0]} ${i.name}`, onclick: button[1] === 'watch' ? () => watch(i.show, i.name) : act(button[1], { id: i.id }) }, button[0]) : '');
     }));
   };
   $('clear').onclick = act('clear', {});
@@ -460,7 +665,82 @@ footer span { overflow-wrap: anywhere; }
     timer = setTimeout(poll, wait);
   };
 
+  // ---- watching ----
+  // {show: {episode: [seconds watched, length]}} so a film or episode resumes where it stopped.
+  const watched = saved('watched') || {};
+  let now = saved('now'), siblings = [];
+  const at = (title, name) => watched[plain(title)]?.[name];
+  const isDone = (w) => w && w[1] && w[0] > w[1] - Math.min(90, w[1] * .1);
+  const watch = (title, name) => { now = { title, name }; keep('now', now); go('watch'); if (shown === 'watch') startWatching(); };
+  const episodeButton = (title, name) => {
+    const w = at(title, name), b = el('button', { type: 'button', title: name, ariaLabel: `播放 ${name}` + (isDone(w) ? '，已看完' : w ? '，看过一部分' : ''), onclick: () => watch(title, name) }, name);
+    if (w && w[1]) { const bar = el('i'); bar.style.width = (isDone(w) ? 100 : Math.max(4, w[0] / w[1] * 100)) + '%'; b.append(bar); }
+    return b;
+  };
+  const drawPlaylist = () => {
+    $('playlist').replaceChildren(...siblings.map((n) => {
+      const b = episodeButton(now.title, n);
+      if (n === now.name) b.setAttribute('aria-current', 'true');
+      return b;
+    }));
+    const i = siblings.indexOf(now.name);
+    $('prev').disabled = i < 1; $('next').disabled = i < 0 || i === siblings.length - 1;
+  };
+  const startWatching = async () => {
+    const { title, name } = now, v = $('screen');
+    $('playing').textContent = `${title} ${name}`; $('playnote').className = 'soft'; $('playnote').textContent = '';
+    const src = '/video?' + new URLSearchParams({ title, name });
+    if (v.getAttribute('src') !== src) {
+      const w = at(title, name);
+      v.src = src;
+      const from = w && !isDone(w) && w[0] > 15 ? w[0] : 0;
+      v.onloadedmetadata = () => { if (from) { v.currentTime = from; $('playnote').textContent = `从上次的 ${clock(from)} 接着放`; } };
+    }
+    v.play().catch(() => { /* the browser wants a click first; the controls are right there */ });
+    v.focus({ preventScroll: true });
+    posterOf(title).then((src) => { if (src && now.title === title) tintFrom(art(src)); });
+    const shows = await api('library').catch(() => []);
+    if (now.title !== title) return;
+    siblings = (shows.find((s) => s.title === title) || shows.find((s) => plain(s.title) === plain(title)))?.episodes || [name];
+    drawPlaylist();
+  };
+  const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const step = (by) => { const n = siblings[siblings.indexOf(now.name) + by]; if (n) watch(now.title, n); return n; };
+  const note = () => {
+    const v = $('screen');
+    if (!now || !v.duration || !v.currentTime) return;
+    (watched[plain(now.title)] ??= {})[now.name] = [Math.round(v.currentTime), Math.round(v.duration)];
+    keep('watched', watched);
+  };
+  let noted = 0;
+  $('screen').ontimeupdate = () => { if (Math.abs($('screen').currentTime - noted) > 5) { noted = $('screen').currentTime; note(); } };
+  $('screen').onpause = note;
+  addEventListener('pagehide', note);
+  $('screen').onended = () => { note(); if (!step(1)) { drawPlaylist(); $('playnote').textContent = '已经是最后一集了'; } };
+  $('screen').onerror = () => { $('playnote').className = 'bad'; $('playnote').textContent = '放不了这一集，文件可能被移动或删除了。'; };
+  $('prev').onclick = () => step(-1);
+  $('next').onclick = () => step(1);
+  $('toshelf').onclick = () => go('library');
+  addEventListener('keydown', (e) => {
+    if (shown !== 'watch' || e.metaKey || e.ctrlKey || e.altKey) return;
+    const v = $('screen'), key = e.key.toLowerCase();
+    if (key === ' ' && e.target.tagName === 'BUTTON') return;  // space presses the focused button
+    if (key === ' ') v.paused ? v.play() : v.pause();
+    else if (key === 'arrowleft') v.currentTime = Math.max(0, v.currentTime - 10);
+    else if (key === 'arrowright') v.currentTime = Math.min(v.duration || 0, v.currentTime + 10);
+    else if (key === 'f') document.fullscreenElement ? document.exitFullscreen() : v.requestFullscreen();
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+
   // ---- library ----
+  /** Where to carry on: the furthest episode started, or the one after it if that is finished. */
+  const upNext = (s) => {
+    const last = s.episodes.findLastIndex((n) => at(s.title, n));
+    if (last < 0) return { name: s.episodes[0], label: `从 ${s.episodes[0]} 开始看` };
+    const name = s.episodes[isDone(at(s.title, s.episodes[last])) ? last + 1 : last];
+    return name ? { name, label: `继续看 ${name}` } : { name: s.episodes[0], label: '从头再看' };
+  };
   const drawLibrary = tried(async () => {
     const shows = await api('library');
     $('total').textContent = shows.length ? `${shows.reduce((n, s) => n + s.episodes.length, 0)} 集，${size(shows.reduce((n, s) => n + s.size, 0))}` : '';
@@ -468,9 +748,10 @@ footer span { overflow-wrap: anywhere; }
       const img = art();
       posterOf(s.title).then((src) => setArt(img, src));
       return el('article', {}, img, el('div', {},
-        el('div', {}, el('h2', {}, s.title), el('div', { className: 'soft' }, `${s.episodes.length} 集，${size(s.size)}。点一集就播放`)),
-        el('div', { className: 'play' }, ...s.episodes.map((name) => el('button', { type: 'button', title: name, ariaLabel: `播放 ${name}`, onclick: tried(() => api('open', { title: s.title, name })) }, name))),
-        el('div', { className: 'row' }, el('button', { type: 'button', onclick: tried(() => api('open', { title: s.title })) }, '在访达中显示'),
+        el('div', {}, el('h2', {}, s.title), el('div', { className: 'soft' }, `${s.episodes.length} 集，${size(s.size)}`)),
+        el('div', { className: 'play' }, ...s.episodes.map((name) => episodeButton(s.title, name))),
+        el('div', { className: 'row' }, el('button', { type: 'button', className: 'main', onclick: () => watch(s.title, upNext(s).name) }, upNext(s).label),
+          el('button', { type: 'button', onclick: tried(() => api('open', { title: s.title })) }, '在访达中显示'),
           el('button', { type: 'button', className: 'link', onclick: () => { $('q').value = s.title; go('search'); search(); } }, '找更多集'))));
     }) : [el('p', {}, '还没有下载过。搜一部片子，下好的会放在这里。')]));
   });
@@ -478,6 +759,7 @@ footer span { overflow-wrap: anywhere; }
   (async () => {
     try { info = await api('info'); } catch (e) { say(e.message); }
     $('where').textContent = `来源 ${info.domain}，保存在 ${info.folder}`;
+    try { ({ values: prefs, choices } = await api('settings')); } catch { /* already said */ }
     siteLink(); route(); poll();
   })();
 }

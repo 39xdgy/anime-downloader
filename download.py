@@ -14,7 +14,7 @@ import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urljoin
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).parent
@@ -28,6 +28,23 @@ HEADERS = {
 }
 PAGE_TIMEOUT = 30  # seconds to wait for the play page to request what we need
 SEGMENT_WORKERS = 4
+# What the site can recommend: name -> (its page, its category id)
+KINDS = {
+    "动漫": ("anime", "0,1,6"),
+    "电影": ("movie", "0,1,3"),
+    "电视剧": ("drama", "0,1,4"),
+    "综艺": ("variety", "0,1,5"),
+}
+# The site's category page, minus video quality (logged out you get the free one anyway).
+BROWSE_KINDS = KINDS | {"短剧": ("short", "0,1,8"), "纪录片": ("documentary", "0,1,7")}
+FILTERS = {
+    "region": ["大陆", "香港", "台湾", "日本", "韩国", "欧美", "英国", "泰国", "其它"],
+    "language": ["国语", "粤语", "英语", "韩语", "日语", "西班牙语", "法语", "德语", "意大利语",
+                 "泰国语", "其它"],
+    "year": ["今年", "去年", "更早", "90年代", "80年代", "怀旧"],
+    "status": {"全集": "0", "连载中": "1"},
+    "sort": {"人气": "2", "评分": "3", "更新时间": "1", "添加时间": "0"},
+}  # fmt: skip
 SEGMENT_TRIES = 4
 
 
@@ -109,6 +126,57 @@ def fetch(url, tries=SEGMENT_TRIES):
             time.sleep(attempt)
 
 
+def show_status(name, weekday=""):
+    """The site's newest-episode name as something readable."""
+    name = name or ""
+    if re.fullmatch(r"(\d+P|0+)(集全)?", name, re.I):
+        return "单集"  # films: "720P集全" is neither a count nor what we can get
+    if name.endswith("集全") and not re.fullmatch(r"\d{1,4}集全", name):
+        return "全集"  # the last entry is a named extra, not a number
+    if re.fullmatch(r"\d{1,4}", name):
+        return f"更新到 {name}" + (f"，{weekday}更新" if weekday else "")
+    return name
+
+
+def show_card(r, kind):
+    """One show as the site's lists describe it."""
+    return {
+        "key": r["key"],
+        "title": r["title"],
+        "kind": kind,
+        "genre": (r.get("cidMapper") or "").replace(",", " "),
+        "year": str(r.get("year") or ""),
+        "region": r.get("regional") or "",
+        "score": r.get("score") or "",
+        "status": show_status(r.get("lastName"), r.get("updateweekly")),
+        "image": r.get("image") or "",
+    }
+
+
+def browse_path(kind, genre="", region="", language="", year="", status="", sort="人气", page=1):
+    """Address of the site's category page with these filters."""
+    query = {"region": region, "language": language, "year": year,
+             "status": FILTERS["status"].get(status, ""),
+             "orderBy": FILTERS["sort"][sort], "page": page if page > 1 else ""}  # fmt: skip
+    path = f"/list/{BROWSE_KINDS[kind][0]}" + (f"-{genre}" if genre else "")
+    return path + "?" + urlencode({k: v for k, v in query.items() if v != ""})
+
+
+def hot_lists():
+    """{kind: this week's top 10}. The site gives no posters here."""
+    query = "cinema=1&pageSize=10&v=1&cacheable=1"
+    data = json.loads(fetch(f"https://rankv21.{DOMAIN}/api/list/getAllHotVideoTop?{query}"))
+    ranks = {r["cid"]: r["rankList"] for r in (data.get("data") or {}).get("info") or []}
+    return {
+        kind: [
+            {"key": r["link"], "title": r["title"], "kind": kind, "year": str(r.get("year") or ""),
+             "region": r.get("regional") or "", "status": "", "image": ""}
+            for r in ranks.get(cid) or []
+        ]
+        for kind, (_, cid) in KINDS.items()
+    }  # fmt: skip
+
+
 def search(title):
     query = urlencode(
         {"tags": title, "orderby": 4, "page": 1, "size": 20, "desc": 1, "isserial": -1, "v": 1}
@@ -121,8 +189,7 @@ def search(title):
             "title": r["title"],
             "kind": r.get("atypeName") or "",
             "year": (r.get("postTime") or "")[:4],
-            # Films come back as "720P集全", which is neither a count nor what we can get.
-            "status": re.sub(r"^\d+P集全$", "单集", r.get("lastName") or "", flags=re.I),
+            "status": show_status(r.get("lastName")),
             # The "…s.gif" thumbnails it returns are mostly 404; the full image is not.
             "image": re.sub(r"s(\.\w+)$", r"\1", r.get("imgPath") or ""),
         }
@@ -180,6 +247,48 @@ class Site:
         found = self._watch(f"/play/{show_key}", lambda u: "/video/languagesplaylist" in u, read)
         if not found:
             raise DownloadError("没拿到剧集列表，网站可能改版了")
+        return found
+
+    def recommendations(self, kind):
+        """{"guess": …, "new": …}: the public lists on the site's page for this kind."""
+        names = {"/List/GuessYouLike": "guess", "/list/GetLastAdd": "new"}
+        lists = {}
+
+        def read(response):
+            name = next(n for part, n in names.items() if part in response.url)
+            info = (response.json().get("data") or {}).get("info") or []
+            lists[name] = [show_card(r, kind) for r in info]
+            return lists if len(lists) == len(names) else None
+
+        self._watch(f"/{KINDS[kind][0]}", lambda u: any(part in u for part in names), read)
+        if not any(lists.values()):
+            raise DownloadError("没拿到推荐，网站可能改版了")
+        return lists
+
+    def browse(self, kind, genre="", page=1, need_genres=True, **filters):
+        """One page of the site's category listing: {"total", "shows", "genres"}."""
+        cid = BROWSE_KINDS[kind][1] + (f",{genre}" if genre else "")
+        found = {}
+
+        def read(response):
+            info = (response.json().get("data") or {}).get("info") or []
+            if "/list/AllVideoType" in response.url:
+                found["genres"] = [{"id": str(g["id"]), "name": g["className"]} for g in info]
+            else:
+                asked = dict(parse_qsl(urlsplit(response.url).query))
+                if asked.get("cid") != cid or asked.get("page") != str(page):
+                    return None  # the page's first request, before it applied our filters
+                found["total"] = info[0]["recordcount"] if info else 0
+                found["shows"] = [show_card(r, kind) for r in info[0]["result"]] if info else []
+            return found if "shows" in found and ("genres" in found or not need_genres) else None
+
+        self._watch(
+            browse_path(kind, genre, page=page, **filters),
+            lambda u: "/api/list/Search" in u or "/list/AllVideoType" in u,
+            read,
+        )
+        if "shows" not in found:
+            raise DownloadError("没拿到分类列表，网站可能改版了")
         return found
 
     def playlist(self, show_key, episode_key):

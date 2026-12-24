@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import threading
+import time
 import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +19,24 @@ from urllib.parse import parse_qs, urlsplit
 import download as d
 
 INDEX = d.ROOT / "web" / "index.html"
+RECOMMEND_HOURS = 3  # how long a fetched list is reused
+# Region names as shown in the settings -> as the site writes them. Anything else is "其他".
+REGIONS = {
+    "大陆": {"大陆"},
+    "日本": {"日本"},
+    "韩国": {"韩国"},
+    "港台": {"香港", "台湾"},
+    "欧美": {"欧美", "美国", "英国", "法国", "德国", "加拿大"},
+    "其他": set(),
+}
+CHOICES = {"kinds": list(d.KINDS), "regions": list(REGIONS), "lists": ["hot", "new", "guess"]}
+DEFAULTS = {
+    "kinds": ["动漫"],
+    "regions": CHOICES["regions"],
+    "lists": CHOICES["lists"],
+    "hideOwned": False,
+    "searchKinds": False,
+}
 
 
 class Cancelled(Exception):
@@ -29,10 +48,122 @@ def fetch_episodes(show_key):
         return site.episodes(show_key)
 
 
+def fetch_recommendations(kind):
+    with d.Site() as site:
+        return site.recommendations(kind)
+
+
+def fetch_browse(**wanted):
+    with d.Site() as site:
+        return site.browse(**wanted)
+
+
 def fetch_and_save(item, target, progress):
     with d.Site() as site:
         playlist = site.playlist(item["showKey"], item["key"])
     d.save_episode(*playlist, target, progress)
+
+
+class Settings:
+    """The user's preferences, kept in a small JSON file."""
+
+    def __init__(self, path):
+        self.path = path
+        self._lock = threading.Lock()
+        self.values = dict(DEFAULTS)
+        try:
+            self.values = self._checked(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, TypeError, ValueError):
+            pass  # no file yet, or one we can't read: start from the defaults
+
+    def _checked(self, changes):
+        values = dict(self.values)
+        for name, value in dict(changes).items():
+            if name in CHOICES:
+                if not isinstance(value, list) or not set(value) <= set(CHOICES[name]):
+                    raise ValueError(name)
+                value = [c for c in CHOICES[name] if c in value]
+            elif name not in DEFAULTS or not isinstance(value, bool):
+                raise ValueError(name)
+            values[name] = value
+        return values
+
+    def update(self, changes):
+        with self._lock:
+            values = self._checked(changes)
+            temp = self.path.with_suffix(".tmp")
+            temp.write_text(json.dumps(values, ensure_ascii=False, indent=2), encoding="utf-8")
+            temp.replace(self.path)
+            self.values = values
+
+    def reply(self):
+        return {"values": self.values, "choices": CHOICES}
+
+
+class SiteLists:
+    """Recommendations and category pages, each fetched at most once every few hours."""
+
+    def __init__(self):
+        self._cache = {}
+        self._genres = {}
+        self._lock = threading.Lock()
+
+    def _cached(self, name, load):
+        with self._lock:  # also keeps two tabs from opening two Chromes
+            at, value = self._cache.get(name, (0, None))
+            if value is None or time.time() - at > RECOMMEND_HOURS * 3600:
+                value = load()
+                self._cache[name] = (time.time(), value)
+            return value
+
+    def browse(self, wanted, output):
+        kind = wanted["kind"]
+
+        def load():
+            page = fetch_browse(**wanted, need_genres=kind not in self._genres)
+            if page.get("genres"):
+                self._genres[kind] = page["genres"]
+            return page
+
+        page = self._cached(json.dumps(wanted, sort_keys=True), load)
+        owned = {s["title"] for s in library(output)}
+        return {
+            "total": page["total"],
+            "genres": self._genres.get(kind, []),
+            "shows": [{**s, "have": d.safe_name(s["title"]) in owned} for s in page["shows"]],
+        }
+
+    def recommend(self, kind, settings, output):
+        """The lists the user wants to see for one kind, filtered by their settings."""
+        wanted, found, problem = settings["lists"], {}, None
+        try:
+            if "hot" in wanted:
+                found["hot"] = self._cached("hot", d.hot_lists)[kind]
+        except d.DownloadError as e:
+            problem = e
+        try:
+            if {"new", "guess"} & set(wanted):
+                found |= self._cached(kind, lambda: fetch_recommendations(kind))
+        except d.DownloadError as e:
+            problem = e
+        if problem and not found:
+            raise problem
+        posters = {s["key"]: s["image"] for shows in found.values() for s in shows if s["image"]}
+        owned = {s["title"] for s in library(output)}
+        result = {}
+        for name in wanted:
+            shows = [
+                {**s, "image": posters.get(s["key"], ""), "have": d.safe_name(s["title"]) in owned,
+                 "rank": i}
+                for i, s in enumerate(found.get(name, []), 1)
+                if region_of(s["region"]) in settings["regions"]
+            ]  # fmt: skip
+            result[name] = [s for s in shows if not (settings["hideOwned"] and s["have"])]
+        return result
+
+
+def region_of(name):
+    return next((region for region, names in REGIONS.items() if name in names), "其他")
 
 
 class Queue:
@@ -145,22 +276,59 @@ def library(output):
     return shows
 
 
+def valid_kind(value):
+    if value not in d.KINDS:
+        raise ValueError("bad kind")
+    return value
+
+
+def valid_browse(query):
+    """Check the category filters from the page; leave out the ones not set."""
+    wanted = {k: v for k, v in query.items() if v}
+    page = int(wanted.pop("page", 1))
+    if wanted.get("kind") not in d.BROWSE_KINDS or not 1 <= page <= 1000:
+        raise ValueError("bad kind or page")
+    for name, value in wanted.items():
+        if name == "genre":
+            if not re.fullmatch(r"[0-9]{1,6}", value):
+                raise ValueError("bad genre")
+        elif name != "kind" and value not in d.FILTERS[name]:
+            raise ValueError(name)
+    return {**wanted, "page": page}
+
+
 def valid_key(value):
     if not isinstance(value, str) or not re.fullmatch(r"[\w-]{1,64}", value):
         raise ValueError("bad key")
     return value
 
 
+def byte_range(header, size):
+    """'bytes=5-9' -> (5, 9), clipped to the file. None when there is no usable range."""
+    m = re.fullmatch(r"bytes=(\d*)-(\d*)", header or "")
+    if not m or not (m[1] or m[2]):
+        return None
+    if not m[1]:  # the last N bytes
+        return max(0, size - int(m[2])), size - 1
+    return int(m[1]), min(int(m[2] or size), size - 1)
+
+
 class Handler(BaseHTTPRequestHandler):
-    queue = None  # set by make_server
+    queue = settings = lists = None  # set by make_server
 
     def _allowed(self):
         """Only this page may talk to the server, not other sites in the browser."""
         port = self.server.server_address[1]
         hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
         origin = self.headers.get("Origin")
-        return self.headers.get("Host") in hosts and (
-            origin is None or origin in {f"http://{h}" for h in hosts}
+        # A <video> or frame on another site sends no Origin, but these headers give it
+        # away. Following a link to the page itself is fine.
+        elsewhere = self.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site")
+        opened = self.path.split("?")[0] == "/" and self.headers.get("Sec-Fetch-Dest") == "document"
+        return (
+            self.headers.get("Host") in hosts
+            and (origin is None or origin in {f"http://{h}" for h in hosts})
+            and (opened or not elsewhere)
         )
 
     def _send(self, status, body, kind="application/json"):
@@ -172,6 +340,40 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_video(self, query):
+        """Stream an episode. Ranges are what make seeking work."""
+        if not self._allowed():
+            return self._send(403, {"error": "forbidden"})
+        path = d.episode_path(self.queue.output, query.get("title", ""), query.get("name", ""))
+        try:
+            file = path.open("rb")
+        except OSError:
+            return self._send(404, {"error": "文件不在了，可能被移动或删除"})
+        with file:
+            size = path.stat().st_size
+            wanted = byte_range(self.headers.get("Range"), size)
+            start, end = wanted or (0, size - 1)
+            if start > end:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+            self.send_response(206 if wanted else 200)
+            if wanted:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(end - start + 1))
+            self.send_header("Accept-Ranges", "bytes")
+            self.end_headers()
+            file.seek(start)
+            left = end - start + 1
+            try:
+                while left and (chunk := file.read(min(left, 1 << 18))):
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+            except ConnectionError:
+                self.close_connection = True  # the player seeked or closed; normal
 
     def _answer(self, action):
         if not self._allowed():
@@ -194,8 +396,14 @@ class Handler(BaseHTTPRequestHandler):
             if not self._allowed():
                 return self._send(403, {"error": "forbidden"})
             return self._send(200, INDEX.read_bytes(), "text/html")
+        if url.path == "/video":
+            return self._send_video(query)
         routes = {
-            "/api/info": lambda: {"site": d.SITE, "domain": d.DOMAIN, "folder": str(output)},
+            "/api/info": lambda: {
+                "site": d.SITE, "domain": d.DOMAIN, "folder": str(output),
+                "kinds": list(d.BROWSE_KINDS), "filters": {k: list(v) for k, v in d.FILTERS.items()},
+            },
+            "/api/browse": lambda: self.lists.browse(valid_browse(query), output),
             "/api/search": lambda: d.search(query["q"]),
             "/api/episodes": lambda: [
                 {**e, "number": d.episode_number(e["name"]),
@@ -204,6 +412,10 @@ class Handler(BaseHTTPRequestHandler):
             ],
             "/api/state": self.queue.state,
             "/api/library": lambda: library(output),
+            "/api/settings": self.settings.reply,
+            "/api/recommend": lambda: self.lists.recommend(
+                valid_kind(query["kind"]), self.settings.values, output
+            ),
         }  # fmt: skip
         if url.path not in routes:
             return self._send(404, {"error": "not found"})
@@ -230,18 +442,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.queue.retry(body["id"])
             elif self.path == "/api/clear":
                 self.queue.clear_done()
+            elif self.path == "/api/settings":
+                self.settings.update(body)
+                return self.settings.reply()
             elif self.path == "/api/open":
-                self._open(str(body["title"]), body.get("name"))
+                self._show_folder(str(body["title"]))
             else:
                 raise ValueError("unknown action")
             return self.queue.state()
 
         self._answer(action)
 
-    def _open(self, title, name):
-        """Play one episode, or show the folder when no episode is named."""
-        path = d.episode_path(self.queue.output, title, str(name or ""))
-        path = path if name else path.parent
+    def _show_folder(self, title):
+        path = d.episode_path(self.queue.output, title, "").parent
         if not path.exists():
             raise d.DownloadError("文件不在了，可能被移动或删除")
         subprocess.run(["open", str(path)], check=False)
@@ -250,9 +463,14 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(output, port):
+def make_server(output, port, settings_path=d.ROOT / "settings.json"):
     queue = Queue(output)
-    handler = type("BoundHandler", (Handler,), {"queue": queue})
+    parts = {
+        "queue": queue,
+        "settings": Settings(settings_path),
+        "lists": SiteLists(),
+    }
+    handler = type("BoundHandler", (Handler,), parts)
     return ThreadingHTTPServer(("127.0.0.1", port), handler), queue
 
 
