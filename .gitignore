@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local only: old API captures and downloaded video
+reference/
+downloads/
+*.ts
+*.mp4
