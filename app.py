@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 import ai
 import download as d
 import seasons
+import series
 
 INDEX = d.ROOT / "web" / "index.html"
 RECOMMEND_HOURS = 3  # how long a fetched list is reused
@@ -488,7 +489,7 @@ def byte_range(header, size):
 
 
 class Handler(BaseHTTPRequestHandler):
-    queue = settings = lists = profile = brain = assistant = seasons = None  # set by make_server
+    queue = settings = lists = profile = brain = assistant = seasons = series = None  # set by make_server
 
     def _allowed(self):
         """Only this page may talk to the server, not other sites in the browser."""
@@ -594,6 +595,7 @@ class Handler(BaseHTTPRequestHandler):
             ),
             "/api/season": lambda: self._season(query),
             "/api/season/site": lambda: self._season_on_site(query),
+            "/api/series": lambda: self._series(query),
             "/api/profile": self.profile.reply,
             "/api/brain": self.brain.reply,
             "/api/home": self.assistant.home,
@@ -648,6 +650,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.brain.reply()
             elif self.path == "/api/ai":
                 return self.assistant.reply(body)
+            elif self.path == "/api/series/names":
+                return self._series(body, ask=True)
+            elif self.path == "/api/season/names":
+                ids = body["ids"]
+                if not isinstance(ids, list) or not all(type(i) is int for i in ids[:200]):
+                    raise ValueError("bad ids")
+                return self._cards(self.seasons.by_other_names(set(ids[:200])))
             elif self.path == "/api/home":
                 return self.assistant.pick_home(
                     body["mode"], [str(t)[:80] for t in body.get("told", [])]
@@ -671,7 +680,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def _season_on_site(self, query):
         """Where the site has them: {id: card or None}, without those not known yet."""
-        found = self.seasons.on_site(self._season(query))
+        season = self.seasons.top(int(query["year"]), int(query["quarter"]))
+        return self._cards(self.seasons.on_site(self._season(query), season))
+
+    def _series(self, show, ask=False):
+        card = {k: str(show.get(k) or "")[:200] for k in ("title", "kind", "year", "status", "image")}
+        if not card["title"]:
+            raise ValueError("no title")
+        found = self.series.of({**card, "key": valid_key(show["key"])}, ask)
+        rows = [r for r in found["parts"] if r["site"]]
+        for row, site in zip(rows, self.lists.owned([r["site"] for r in rows])):
+            row["site"] = site
+        return found
+
+    def _cards(self, found):
         cards = {c["key"]: c for c in self.lists.owned([m for m in found.values() if m])}
         return {i: m and cards[m["key"]] for i, m in found.items()}
 
@@ -691,13 +713,15 @@ def make_server(output, port, folder=d.ROOT):
     settings, profile = Settings(folder / "settings.json"), Profile(folder / "profile.json")
     lists = SiteLists(output, profile)
     brain = ai.Brain(folder / "ai.json")
+    season_lists = seasons.Seasons(folder / "seasons.json", brain.ask)
     parts = {
         "queue": queue,
         "settings": settings,
         "profile": profile,
         "lists": lists,
         "brain": brain,
-        "seasons": seasons.Seasons(folder / "seasons.json"),
+        "seasons": season_lists,
+        "series": series.Series(folder / "series.json", season_lists),
         "assistant": ai.Assistant(brain, lists, profile, settings, lambda: library(output)),
     }
     handler = type("BoundHandler", (Handler,), parts)

@@ -116,7 +116,31 @@ main { flex: 1; }
 /* one show: the poster hangs off a band of its own colour */
 #show { padding-bottom: 0; }
 .stage { flex: 1; display: grid; grid-template: auto 1fr / clamp(190px, 21vw, 270px) 1fr; column-gap: clamp(24px, 4vw, 56px); background: linear-gradient(var(--band), var(--band)) top / 100% var(--band-h, 286px) no-repeat; }
-.stage > .art { grid-row: 1 / 3; align-self: start; margin-top: 32px; view-transition-name: poster; }
+.side { grid-row: 1 / 3; padding-bottom: 32px; min-width: 0; }
+.side > .art { margin-top: 32px; view-transition-name: poster; }
+#series { margin-top: 28px; }
+#series h2 { font-size: 22px; margin-bottom: 2px; }
+#series ol { list-style: none; margin: 14px 0 0; padding: 0; }
+.part { position: relative; display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; padding-bottom: 14px; }
+.part::before { content: ''; position: absolute; left: 13px; top: 14px; bottom: -14px; width: 2px; background: var(--line); opacity: .5; }
+.part:last-child::before { display: none; }
+.part .dot { position: relative; width: 28px; height: 28px; padding: 0; border-radius: 50%; background: none; font-size: 13px; line-height: 1; }
+.part .dot::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 2px solid var(--accent); background: var(--bg); }
+.part .dot[aria-pressed=true]::before { background: var(--accent); }
+.part .dot[aria-pressed=true]::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--on-accent); font-weight: 700; }
+.part .dot.some::before { background: linear-gradient(to right, var(--accent) 50%, var(--bg) 50%); }
+.part .dot:hover:not(:disabled) { background: var(--raise); }
+.part.extra .dot::before { inset: 7px; }
+.part.extra .dot[aria-pressed=true]::after { font-size: 9px; }
+.part.later .dot::before { border-style: dashed; border-color: var(--line); }
+.part .to { min-width: 0; height: auto; padding: 3px 8px 5px; border-radius: 8px; background: none; text-align: left; white-space: normal; font-weight: 400; font-size: 14px; line-height: 1.4; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.part .to b { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.part .to:hover:not(:disabled) { background: var(--raise); }
+.part .to:disabled { opacity: 1; cursor: default; }
+.part .to span { color: var(--soft); }
+.part .to .tag { margin-top: 2px; padding: 1px 8px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 13px; }
+.part.here .to { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.part.later .to b { color: var(--soft); }
 .name { min-height: 286px; padding-block: 24px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; }
 .name .soft { font-size: 16px; color: var(--ink); }
 .name > button { align-self: flex-start; margin: 0 0 auto -8px; }
@@ -260,10 +284,12 @@ footer span { overflow-wrap: anywhere; }
 
 @media (max-width: 720px) {
   .stage { grid-template: auto auto / 112px 1fr; column-gap: 16px; --band-h: 290px; }
-  .stage > .art { grid-row: 1; align-self: end; margin: 0 0 20px; }
+  .side { display: contents; }
+  .side > .art { grid-row: 1; align-self: end; margin: 0 0 20px; }
+  #series { grid-row: 3; grid-column: 1 / 3; margin: 0 0 32px; }
   .name { min-height: 290px; padding-bottom: 20px; }
   .stage h1 { font-size: 30px; }
-  .body { grid-column: 1 / 3; }
+  .body { grid-row: 2; grid-column: 1 / 3; }
   .body label { flex-basis: 100%; }
   .bar .grow { flex-basis: 130px; }
   .bar .main { padding: 0 22px; }
@@ -334,7 +360,7 @@ footer span { overflow-wrap: anywhere; }
 
 <main id="show" hidden style="display:flex;flex-direction:column">
   <div class="stage pad">
-    <img class="art" id="art" alt="">
+    <div class="side"><img class="art" id="art" alt=""><section id="series" aria-label="系列时间线" hidden></section></div>
     <div class="name"><button class="link" id="back">返回搜索结果</button><h1 id="title" tabindex="-1"></h1><span class="soft" id="meta"></span><div id="showmarks"></div></div>
     <div class="body">
       <div class="row" style="align-items:flex-end"><label class="grow">要下载的集数<input id="range" placeholder="1-3, 8" autocomplete="off"></label><button id="rest" style="height:48px">选全部未下载</button><button class="link" id="wipe" style="height:48px">清空</button></div>
@@ -513,7 +539,7 @@ footer span { overflow-wrap: anywhere; }
   // ---- the user's own record: watched, stars, not interested ----
   let profile = { marks: {}, likes: [], dislikes: [], portrait: null };
   const markOf = (title) => profile.marks[plain(title)] || {};
-  const redrawMarks = () => document.querySelectorAll('.marks').forEach((m) => m.draw());
+  const redrawMarks = () => document.querySelectorAll('.marks, #series').forEach((m) => m.draw());
   const mark = async (s, change) => {
     const { title, key, kind, genre, year, region, image, status } = s;
     profile = await api('mark', { show: { title, key, kind, genre, year, region, image, status }, ...change });
@@ -690,13 +716,26 @@ footer span { overflow-wrap: anywhere; }
   /** One entry: first what Bangumi says, then what the site has, once that is known. */
   const ranked = (s, i, site, withMarks) => {
     const score = el('span', { className: 'points' }, el('span', { className: 'big' }, s.score.toFixed(1)), el('span', { className: 'soft' }, `${s.votes.toLocaleString()} 人评`));
-    const note = site === undefined ? '正在酷播上找…' : !site ? '酷播上没找到，点开去网站搜' : site.have ? '已下载过' : site.status;
+    const note = site === undefined ? '正在酷播上找…' : site === 'asking' ? '换个译名再找…' : !site ? '酷播上没找到，点开去网站搜' : site.have ? '已下载过' : site.status;
     const img = art(s.image);
-    const show = site && { ...site, image: s.image || site.image };
-    const open = (all) => show ? choose(show, img, all) : site === null ? window.open(`${info.site}/search/${encodeURIComponent(s.title)}`, '_blank', 'noopener') : say('还在酷播上找，稍等一下');
-    return el('div', { className: 'card' + (site === null ? ' away' : '') },
+    const show = site?.key && { ...site, image: s.image || site.image };
+    const open = (all) => show ? choose(show, img, all) : site !== undefined ? window.open(`${info.site}/search/${encodeURIComponent(s.title)}`, '_blank', 'noopener') : say('还在酷播上找，稍等一下');
+    return el('div', { className: 'card' + (site === null || site === 'asking' ? ' away' : '') },
       el('button', { type: 'button', className: 'open', onclick: () => open() }, img, el('span', { className: 'rank', ariaLabel: `第 ${i + 1} 名` }, i + 1), el('b', {}, s.title), score, el('span', { className: 'soft' }, note)),
       withMarks && show ? marks(show, { download: () => open(!site.have) }) : '');
+  };
+  /** Shows the site does not have by the name we know: ask the model for other names, all in one go. */
+  let nameless = new Map(), nameTimer;
+  const askNames = async () => {
+    const batch = nameless; nameless = new Map();
+    let found = {};
+    try { found = await api('season/names', { ids: [...batch.keys()] }); } catch { /* then they stay "not found" */ }
+    for (const [id, put] of batch) put(found[id] || null);
+  };
+  const otherNames = (id, put) => {
+    nameless.set(id, put);
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(askNames, 1500);  // the other seasons on the page are still coming in
   };
   /** Fill a box with one season's shows; the second request adds where to watch them. */
   const fillSeason = async (box, [year, q], top, no) => {
@@ -711,21 +750,26 @@ footer span { overflow-wrap: anywhere; }
     const full = top > 3;
     let cards = shows.map((s, i) => ranked(s, i, undefined, full));
     box.replaceChildren(...cards);
-    for (let tries = 0, left = shows; left.length && tries < 3; tries++) {
+    const put = (i, site) => {
+      const card = ranked(shows[i], i, site, full), focus = cards[i].contains(document.activeElement);
+      cards[i].replaceWith(card); cards[i] = card;
+      if (focus) card.querySelector('.open').focus({ preventScroll: true });
+    };
+    const left = new Set(shows.keys());
+    for (let tries = 0; left.size && tries < 3; tries++) {
       let found;
       try { found = await api('season/site?' + ask); } catch { break; }
       if (no !== seasonNo) return;
-      left = left.filter((s) => {
-        if (!(s.id in found)) return true;
-        const i = shows.indexOf(s), card = ranked(s, i, found[s.id], full), focus = cards[i].contains(document.activeElement);
-        cards[i].replaceWith(card); cards[i] = card;
-        if (focus) card.querySelector('.open').focus({ preventScroll: true });
-        return false;
-      });
-      if (!left.length) return;
+      for (const i of left) {
+        const { id } = shows[i];
+        if (!(id in found)) continue;
+        left.delete(i);
+        const again = found[id] === null && brain.ready[brain.use];
+        put(i, again ? 'asking' : found[id]);
+        if (again) otherNames(id, (site) => put(i, site));
+      }
     }
-    // The site did not answer for these: leave them as something to look up there.
-    cards.forEach((c, i) => { if (c.textContent.includes('正在酷播上找…')) c.replaceWith(ranked(shows[i], i, null, full)); });
+    for (const i of left) put(i, null);  // the site did not answer: something to look up there
   };
   const quartersOf = (year) => [4, 3, 2, 1].map((q) => [year, q]).filter((x) => !later(x, info.season));
   const addYear = (year, no) => {
@@ -852,10 +896,13 @@ footer span { overflow-wrap: anywhere; }
     $('meta').textContent = about(s);
     $('range').value = '';
     $('showmarks').replaceChildren(marks(s, { wide: true }));
-    origin = ['browse', 'season', 'profile', 'library'].includes(view()) ? view() : home();
+    const deeper = view() === 'show';  // from one part of a series to another: "back" still leaves
+    if (!deeper) origin = ['browse', 'season', 'profile', 'library'].includes(view()) ? view() : home();
     $('back').textContent = { ai: '返回推荐', browse: '返回分类', season: '返回季度榜', profile: '返回档案', library: '返回片库' }[origin] || ($('q').value.trim() ? '返回搜索结果' : '返回首页');
     setArt($('art'), s.image);
     drawEpisodes();
+    loadSeries(s);
+    if (deeper) { loadEpisodes(true); scrollTo(0, 0); $('title').focus({ preventScroll: true }); return tintFrom($('art')); }
     const open = () => { if (from) from.style.viewTransitionName = ''; go('show'); route(); $('title').focus({ preventScroll: true }); };
     if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && from?.complete && from.naturalWidth) {
       from.style.viewTransitionName = 'poster';  // the poster you clicked grows into the page's own
@@ -864,6 +911,74 @@ footer span { overflow-wrap: anywhere; }
     tintFrom($('art'));
   };
   $('back').onclick = () => go(origin);
+
+  // ---- the series a show belongs to ----
+  let line = null, seriesNo = 0, recaps = false;  // line: what the server knows, or the text to show instead
+  const loadSeries = async (s) => {
+    const no = ++seriesNo, { key, title, kind, year, status, image } = s;
+    recaps = false;
+    line = ['动漫', '电影'].includes(kind) ? '正在整理这个系列…' : null;
+    drawSeries();
+    if (!line) return;
+    const about = { key, title, kind, year, status, image };
+    try {
+      for (let tries = 0; tries < 3; tries++) {
+        const r = await api('series?' + new URLSearchParams(about));
+        if (no !== seriesNo) return;
+        line = r; drawSeries();
+        if (!r.parts.some((p) => p.late)) break;  // else the site was slow: some are still being looked up
+      }
+      if (line.more && brain.ready[brain.use]) {
+        line.asking = true; drawSeries();
+        const r = await api('series/names', about).catch(() => ({ ...line, asking: false }));
+        if (no === seriesNo) { line = r; drawSeries(); }
+      }
+    } catch (e) {
+      if (no === seriesNo) { line = `系列时间线没拿到：${e.message}`; drawSeries(); }
+    }
+  };
+  /** How far the user is with one part: {seen, stars, at: the last episode played}. */
+  const standing = (p) => {
+    const names = [p.site?.title, p.title].filter(Boolean), m = names.map(markOf).find((x) => x.seen) || {};
+    const played = Object.keys(names.map((n) => watched[plain(n)]).find(Boolean) || {}).sort((a, b) => (parseFloat(a) || 0) - (parseFloat(b) || 0));
+    return { seen: !!m.seen, stars: m.stars, at: played.at(-1) };
+  };
+  const drawSeries = () => {
+    const box = $('series'), focus = box.contains(document.activeElement) && document.activeElement.dataset.opt;
+    box.hidden = !line || (line.parts && !line.parts.length);
+    if (box.hidden) return;
+    const head = el('h2', {}, '系列时间线');
+    if (typeof line === 'string') return box.replaceChildren(head, el('p', { className: 'soft' }, line));
+    const all = line.parts.map((p) => ({ ...p, ...standing(p) })), story = all.filter((p) => !p.role && p.out), done = story.filter((p) => p.seen).length;
+    if (all.length === 1) return box.replaceChildren(head, el('p', { className: 'soft' }, '这个系列只有这一部。'));
+    const next = story.find((p) => !p.seen), skip = all.filter((p) => p.role === '总集篇' && !p.here);
+    const item = (p) => {
+      const film = p.platform === '剧场版', year = p.date.slice(0, 4);
+      const kind = [p.role === '不同演绎' ? '另一个版本' : p.role === '总集篇' ? '总集篇，可跳过' : p.role, film ? '剧场版' : p.platform === 'OVA' ? 'OVA' : ''].filter(Boolean).join('，');
+      const what = [p.out ? year : p.date ? `${p.date.slice(0, 7)} 开播` : '还没定档', p.episodes > 1 ? `${p.episodes} 集` : '', kind].filter(Boolean).join('，');
+      const how = !p.out ? '' : p.seen ? '看过' + (p.stars ? ` ${'★'.repeat(p.stars)}` : '') : p.at ? `看到 ${p.at}` : p.site?.have ? '已下载，还没看' : '';
+      const where = p.out && !p.site ? (p.late ? '正在酷播上找…' : line.asking ? '换个译名再找…' : '酷播上没单独列出') : '';
+      const card = p.site ? { ...p.site, image: p.image || p.site.image } : { title: p.title, kind: film ? '电影' : '动漫', year, image: p.image };
+      const toggle = tried(async () => {
+        // It may have been marked under either name.
+        if (!p.seen) return mark(card, { seen: true });
+        for (const title of new Set([card.title, p.title])) if (markOf(title).seen) await mark({ ...card, title }, { seen: false });
+      });
+      const dot = el('button', { type: 'button', className: 'dot' + (p.at && !p.seen ? ' some' : ''), disabled: !p.out, ariaLabel: `看过《${p.title}》`, title: p.seen ? '取消看过' : '标记看过', onclick: toggle });
+      dot.setAttribute('aria-pressed', p.seen); dot.dataset.opt = 'dot' + p.id;
+      const to = el('button', { type: 'button', className: 'to', disabled: !p.out || p.here, onclick: () => (p.site ? choose(card) : window.open(`${info.site}/search/${encodeURIComponent(p.title)}`, '_blank', 'noopener')) },
+        el('b', {}, p.title), el('span', {}, what), how ? el('span', {}, how) : '', where ? el('span', {}, where) : '', p === next ? el('span', { className: 'tag' }, p.at ? '接着看这部' : done ? '下一部看这个' : '从这部开始') : '');
+      to.dataset.opt = 'to' + p.id;
+      const row = el('li', { className: ['part', p.here && 'here', p.role && 'extra', !p.out && 'later'].filter(Boolean).join(' ') }, dot, to);
+      if (p.here) row.setAttribute('aria-current', 'true');
+      return row;
+    };
+    box.replaceChildren(head, el('p', { className: 'soft' }, `按播出顺序。主线 ${story.length} 部，看过 ${done} 部`),
+      el('ol', {}, ...all.filter((p) => recaps || !skip.includes(p)).map(item)),
+      skip.length ? el('button', { type: 'button', className: 'link', onclick: () => { recaps = !recaps; drawSeries(); } }, recaps ? '收起总集篇' : `还有 ${skip.length} 部总集篇，可跳过`) : '');
+    if (focus) box.querySelector(`[data-opt="${focus}"]`)?.focus({ preventScroll: true });
+  };
+  $('series').draw = () => drawSeries();
   const loadEpisodes = async (first) => {
     const no = ++showNo;
     if (first) {

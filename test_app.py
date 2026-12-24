@@ -6,6 +6,7 @@ import threading
 import time
 from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import quote
 
 import pytest
 
@@ -13,6 +14,7 @@ import ai
 import app
 import download as d
 import seasons
+import series
 
 
 @pytest.fixture(autouse=True)
@@ -647,6 +649,17 @@ def test_the_right_season_or_none():
         show = {"title": title, "aliases": list(aliases), "date": day}
         return (seasons.same_show(show, list(results)) or {}).get("title")
 
+    # The names a model came up with count too, but only for the same year.
+    kaguya = on_site("超时空辉夜姬", "2026", "电影")
+    show = {"title": "超辉夜姬！", "aliases": ["超かぐや姫！"], "date": "2026-01-22", "episodes": 1}
+    assert seasons.same_show(show, [kaguya]) == kaguya
+    assert seasons.same_show({**show, "episodes": 12}, [kaguya]) is None  # a film of the same name
+    bar = {"title": "调酒师 神之杯", "aliases": [], "date": "2024-04-03", "guesses": ["王牌酒保"]}
+    assert seasons.same_show(bar, [on_site("王牌酒保", "2024")])
+    assert seasons.same_show(bar, [on_site("王牌酒保", "2023")]) is None
+    assert seasons.same_show({**bar, "guesses": []}, [on_site("王牌酒保", "2024")]) is None
+    assert match("网球并不可笑嘛 4期", on_site("网球并不可笑嘛第2季", "2015"), day="2015-04-06") is None
+
     first, second = on_site("间谍过家家", "2022"), on_site("间谍过家家第2季")
     assert match("间谍过家家 第二季", first, second) == "间谍过家家第2季"
     assert match("间谍过家家 第二季", first) is None
@@ -709,27 +722,27 @@ def test_season_list(server, monkeypatch):
 def test_one_site_show_belongs_to_one_entry(tmp_path, monkeypatch):
     monkeypatch.setattr(d, "search", lambda title: [on_site("葬送的芙莉莲")])
     shows = [seasons.describe(subject(1, "葬送的芙莉莲 ●●的魔法", 9)), seasons.describe(subject(2, "葬送的芙莉莲", 8))]
-    found = seasons.Seasons(tmp_path / "s.json").on_site(shows)
+    found = seasons.Seasons(tmp_path / "s.json", None).on_site(shows, shows)
     assert found[1] is None and found[2]["title"] == "葬送的芙莉莲"
 
 
 def test_season_lists_outlive_a_restart_and_an_outage(tmp_path, monkeypatch):
-    path, lists = tmp_path / "s.json", [[{"id": 1}], [{"id": 2}]]
+    path, lists = tmp_path / "s.json", [[{"id": 1, "platform": "TV"}], [{"id": 2, "platform": "TV"}]]
     monkeypatch.setattr(seasons, "top_rated", lambda *_: lists.pop(0))
-    assert seasons.Seasons(path).top(2023, 4) == [{"id": 1}]
-    assert seasons.Seasons(path).top(2023, 4) == [{"id": 1}] and len(lists) == 1
+    assert seasons.Seasons(path, None).top(2023, 4) == [{"id": 1, "platform": "TV"}]
+    assert seasons.Seasons(path, None).top(2023, 4) == [{"id": 1, "platform": "TV"}] and len(lists) == 1
 
     def down(*_):
         raise d.DownloadError("Bangumi 没有回应")
 
     monkeypatch.setattr(seasons, "top_rated", down)
     monkeypatch.setattr(seasons, "KEEP_HOURS", {True: 0, False: 0})
-    assert seasons.Seasons(path).top(2023, 4) == [{"id": 1}]
+    assert seasons.Seasons(path, None).top(2023, 4) == [{"id": 1, "platform": "TV"}]
     with pytest.raises(d.DownloadError):
-        seasons.Seasons(path).top(2022, 4)
+        seasons.Seasons(path, None).top(2022, 4)
     path.write_text("broken")
     with pytest.raises(d.DownloadError):
-        seasons.Seasons(path).top(2023, 4)
+        seasons.Seasons(path, None).top(2023, 4)
 
 
 def test_disk_space(server, monkeypatch):
@@ -739,3 +752,88 @@ def test_disk_space(server, monkeypatch):
     status, body = call(server, "GET", "/api/disk")
     assert status == 200 and json.loads(body) == {"free": 340, "total": 1000}
     assert asked[0].exists()  # the downloads folder itself is only made with the first download
+
+
+def test_other_names_are_asked_for_once(server, claude, monkeypatch, tmp_path):
+    asked, answers = claude
+    pages = [subject(1, "葬送的芙莉莲", 8.5), subject(2, "调酒师 神之杯", 8), subject(3, "没有的片", 7),
+             subject(4, "葬送的芙莉莲 ●●的魔法", 6)]  # fmt: skip
+    monkeypatch.setattr(seasons, "ask", lambda *a: {"total": 4, "data": pages})
+    site = {"王牌酒保": [on_site("王牌酒保")], "葬送的芙莉莲": [on_site("葬送的芙莉莲")]}
+    monkeypatch.setattr(d, "search", lambda title: site.get(title, []))
+    q = "year=2023&quarter=4"
+    call(server, "GET", f"/api/season?{q}")
+    found = json.loads(call(server, "GET", f"/api/season/site?{q}")[1])
+    assert found["1"] and not found["2"] and not found["3"] and not found["4"]
+
+    names = [{"id": "2", "names": ["王牌酒保", ""]}, {"id": "id 3", "names": ["也没有"]},
+             {"id": "4", "names": ["葬送的芙莉莲"]}, {"id": "99", "names": ["别的"]}]  # fmt: skip
+    answers.append({"shows": names})
+    status, body = post(server, "/api/season/names", {"ids": [2, 3, 4, 99]})
+    assert status == 200 and set(body) == {"2", "3", "4"}
+    assert body["2"]["title"] == "王牌酒保" and body["3"] is None
+    assert body["4"] is None  # that one belongs to the show itself
+    assert "没有的片" in asked[-1] and "芙莉莲" in asked[-1] and len(asked) == 1
+    assert post(server, "/api/season/names", {"ids": [2, 3]})[1]["2"] and len(asked) == 1
+    assert json.loads(call(server, "GET", f"/api/season/site?{q}")[1])["2"]["title"] == "王牌酒保"
+    again = seasons.Seasons(tmp_path / "seasons.json", None)  # after a restart
+    assert again.on_site(again.top(2023, 4), again.top(2023, 4))[2]["title"] == "王牌酒保"
+    for bad in ("2", [True], ["2"], None):
+        assert post(server, "/api/season/names", {"ids": bad})[0] == 400
+
+
+def test_series_timeline(server, claude, monkeypatch):
+    asked, answers = claude
+    shows = {
+        1: subject(1, "雾之国物语", 8, day="2020-01-05", eps=12),
+        2: subject(2, "雾之国物语 第二季", 8, day="2021-01-05", eps=12),
+        3: subject(3, "雾之国物语 第二季 第2部分", 8, day="2021-07-05", eps=10),
+        4: subject(4, "剧场版 雾之国物语 之歌", 8, 2000, "2022-05-01", "剧场版", eps=1),
+        5: subject(5, "雾之国物语 总集", 7, 1000, "2020-06-01", "剧场版", eps=1),
+        6: subject(6, "雾之国物语 预告", 7, 5000, "2019-06-01", "OVA", eps=1),
+        7: subject(7, "雾之国物语 第三季", 0, 3, "", eps=0),
+        8: subject(8, "别的世界", 9, 9000, "2020-02-01"),
+        9: subject(9, "雾之国物语 冷门番外", 7, 20, "2020-08-01", "OVA", eps=1),
+    }  # fmt: skip
+    links = {1: [("续集", 2), ("总集篇", 5), ("番外篇", 6), ("不同世界观", 8), ("番外篇", 9)],
+             2: [("前传", 1), ("续集", 3)], 3: [("前传", 2), ("衍生", 4), ("续集", 7)]}  # fmt: skip
+    calls = []
+
+    def bangumi(path, body=None):
+        calls.append(path)
+        if body:
+            return {"data": [s for s in shows.values() if s["name_cn"].startswith(body["keyword"][:2])]}
+        number = int(path.split("/")[2])
+        if path.endswith("/subjects"):
+            return [{"id": i, "relation": r, "type": 2} for r, i in links.get(number, [])]
+        return shows[number]
+
+    monkeypatch.setattr(series, "bangumi", bangumi)
+    site = [on_site("雾之国物语", "2020"), on_site("雾之国物语第2季", "2021"), on_site("歌之电影", "2022", "电影")]
+    site = [{**s, "key": f"k{i}"} for i, s in enumerate(site)]
+    monkeypatch.setattr(d, "search", lambda t: [s for s in site if s["title"][:2] == t[:2]])
+
+    query = "key=k1&title=" + quote("雾之国物语第2季") + "&year=2021&kind=" + quote("动漫")
+    status, body = call(server, "GET", f"/api/series?{query}")
+    found = json.loads(body)
+    rows = [(p["title"], p["role"], (p["site"] or {}).get("key"), p["here"]) for p in found["parts"]]
+    assert status == 200 and rows == [
+        ("雾之国物语", "", "k0", False),
+        ("雾之国物语 总集", "总集篇", None, False),
+        ("雾之国物语第2季", "", "k1", True),  # both halves are one show on the site
+        ("剧场版 雾之国物语 之歌", "衍生", None, False),
+        ("雾之国物语 第三季", "", None, False),
+    ]
+    assert found["parts"][2]["episodes"] == 22 and not found["parts"][4]["out"] and found["more"]
+
+    answers.append({"shows": [{"id": "4", "names": ["歌之电影"]}, {"id": "5", "names": []}]})
+    status, found = post(server, "/api/series/names", {"key": "k1", "title": "雾之国物语第2季", "year": "2021", "kind": "动漫"})
+    assert status == 200 and found["parts"][3]["site"]["key"] == "k2" and not found["more"]
+    assert "第三季" not in asked[-1]  # not out yet, so not looked for
+
+    count = len(calls)
+    call(server, "GET", "/api/series?key=k0&year=2020&kind=" + quote("动漫") + "&title=" + quote("雾之国物语"))
+    assert len(calls) == count  # the same series: nothing new to fetch
+    query = "key=zz&title=" + quote("没有这部") + "&kind=" + quote("动漫")
+    assert json.loads(call(server, "GET", f"/api/series?{query}")[1]) == {"parts": [], "more": False}
+    assert call(server, "GET", "/api/series?key=../x&title=a")[0] == 400

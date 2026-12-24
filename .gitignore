@@ -232,6 +232,8 @@ ai.json
 ai.tmp
 seasons.json
 seasons.tmp
+series.json
+series.tmp
 reference/
 downloads/
 *.ts
