@@ -41,7 +41,7 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; pad
 header b { font-size: 21px; font-weight: 800; margin-right: auto; }
 nav { display: flex; gap: 4px; }
 nav button { border: 0; }
-nav button[aria-current] { background: var(--ink); color: var(--bg); }
+nav button[aria-current], nav button[aria-current]:hover:not(:disabled) { background: var(--ink); color: var(--bg); }
 nav span { display: inline-block; margin-left: 8px; min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: #fff; font-size: 13px; line-height: 22px; }
 main { flex: 1; }
 
@@ -105,7 +105,7 @@ footer span { overflow-wrap: anywhere; }
         <div class="soft" id="note" role="status"></div>
         <div class="eps" id="eps"></div>
       </div>
-      <div class="bar pad row"><div class="grow"><b id="sum"></b><div class="soft">按每集约 92 MB、15 秒估算，片长不同会有出入</div></div><button class="main" id="go"></button></div>
+      <div class="bar pad row"><div class="grow"><b id="sum"></b><div class="soft">按 24 分钟一集约 92 MB、15 秒估算，电影会大很多</div></div><button class="main" id="go"></button></div>
     </div>
   </section>
 </main>

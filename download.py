@@ -121,7 +121,8 @@ def search(title):
             "title": r["title"],
             "kind": r.get("atypeName") or "",
             "year": (r.get("postTime") or "")[:4],
-            "status": r.get("lastName") or "",
+            # Films come back as "720P集全", which is neither a count nor what we can get.
+            "status": re.sub(r"^\d+P集全$", "单集", r.get("lastName") or "", flags=re.I),
             # The "…s.gif" thumbnails it returns are mostly 404; the full image is not.
             "image": re.sub(r"s(\.\w+)$", r"\1", r.get("imgPath") or ""),
         }
