@@ -1,14 +1,37 @@
 # anime-downloader
 
-输入片名，把动漫剧集保存成本地视频的 Python 脚本（重写 2025 年丢失的旧版）。
+输入片名，把动漫剧集保存成本地 mp4 的 Python 脚本（重写 2025 年丢失的旧版）。
 
-## 计划流程
+## 准备
 
-1. 搜索：片名 -> 剧集
-2. 列出每一集的 ID
-3. 获取每集的播放地址（m3u8）
-4. 下载 `.ts` 分片并合并成 mp4
+需要 [uv](https://docs.astral.sh/uv/)、Google Chrome 和 ffmpeg（`brew install ffmpeg`）。依赖由 `uv run` 自动安装。
 
-## 状态
+## 用法
 
-还没有代码。`reference/` 是 2025 年留下的接口笔记，只在本地，不提交。
+```
+uv run download.py "鬼灭之刃" --list             # 只看有哪些集
+uv run download.py "鬼灭之刃" --episodes 1-3     # 下载 1 到 3 集
+uv run download.py "鬼灭之刃" -e 1-3,8 --pick 1  # 直接选第 1 个搜索结果
+uv run download.py "鬼灭之刃" -e all             # 全部
+```
+
+保存在 `downloads/片名/`，可以用 `--output` 改位置。已有的集数会跳过，所以失败后重新运行同一条命令就会只补缺的。
+
+## 工作方式
+
+1. 搜索接口：片名 -> 剧
+2. 后台 Chrome 打开播放页，读取完整剧集列表（搜索接口会漏掉长列表中间的集数）
+3. 打开每一集的播放页，读取播放器自己加载的 m3u8。请求签名由网页生成，脚本不涉及算法
+4. 并行下载分片，合并成 mp4，核对时长后才保存
+
+只能下载未登录时能看的内容和清晰度，不支持加密视频。
+
+## 网站换域名时
+
+改 `config.toml` 里的 `domain`。
+
+## 测试
+
+```
+uv run pytest
+```
