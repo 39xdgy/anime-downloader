@@ -1,4 +1,4 @@
-# iyf-downloader
+# video-downloader
 
 输入片名，把剧集保存成本地视频的 Python 脚本（重写 2025 年丢失的旧版）。
 
