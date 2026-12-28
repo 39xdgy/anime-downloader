@@ -6,6 +6,8 @@
 
 需要 [uv](https://docs.astral.sh/uv/)、Google Chrome 和 ffmpeg（`brew install ffmpeg`）。依赖由 `uv run` 自动安装。
 
+不想自己动手的话，把 [AGENT_SETUP.md](AGENT_SETUP.md) 里的提示词复制给 coding agent，让它帮你装好并跑起来。
+
 ## 网页版
 
 ```
