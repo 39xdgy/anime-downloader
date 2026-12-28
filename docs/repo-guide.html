@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动漫下载器代码手册</title>
+<meta name="claude:search" content="anime-downloader 这个 repo 的完整说明：代码地图、每个文件的职责、下载流程、AI 版、季度榜、系列时间线、局域网配对、全部接口、数据文件和可调的数字。点一个动作，地图会按顺序标出它经过哪些程序、网站和文件。深色页面，也可以叫架构文档、codebase guide 或 README 的展开版。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=WDXL+Lubrifont+SC&display=swap">
+<style>
+/* 和 web/index.html 同一套颜色：全部挂在 --h 这个色相上 */
+@property --h { syntax: '<number>'; inherits: true; initial-value: 235; }
+:root {
+  color-scheme: dark;
+  --bg: oklch(.2 .028 var(--h)); --panel: oklch(.27 .036 var(--h)); --raise: oklch(.34 .045 var(--h));
+  --band: oklch(.37 .085 var(--h)); --accent: oklch(.83 .13 var(--h)); --on: oklch(.2 .05 var(--h));
+  --ink: oklch(.97 .008 var(--h)); --soft: oklch(.83 .028 var(--h)); --line: oklch(.45 .04 var(--h));
+  --title: 'WDXL Lubrifont SC', 'PingFang SC', 'Noto Sans SC', sans-serif;
+  transition: --h .5s ease-out;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 76px; background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif; overflow-x: clip; }
+h1, h2, h3, p, ol, ul { margin: 0; }
+h1, h2 { font-family: var(--title); font-weight: 400; text-wrap: balance; }
+h1 { font-size: clamp(38px, 5vw, 52px); line-height: 1.05; }
+h2 { font-size: clamp(28px, 3.4vw, 38px); line-height: 1.15; }
+h3 { font-size: 18px; line-height: 1.4; }
+a { color: inherit; text-underline-offset: 4px; }
+code { font: .9em ui-monospace, 'SF Mono', Menlo, monospace; overflow-wrap: anywhere; }
+button { font: inherit; color: inherit; border: 0; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--raise); font-weight: 600; cursor: pointer; }
+button:hover { background: oklch(.41 .055 var(--h)); }
+button[aria-pressed=true] { background: var(--accent); color: var(--on); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.band { padding: clamp(36px, 5vw, 72px) max(16px, 4vw, (100% - 1240px) / 2); }
+.band.alt { background: var(--panel); }
+.band > h2 + p { margin-top: 12px; }
+p { max-width: 68ch; }
+.soft { color: var(--soft); }
+.small { font-size: 14px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 28px 48px; margin-top: 28px; }
+.two h3 { margin-bottom: 8px; }
+.two ul, .two ol { padding-left: 1.3em; }
+li + li { margin-top: 6px; }
+
+.hero { background: var(--band); padding-block: clamp(28px, 4vw, 52px); }
+.hero > p { margin-top: 14px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 18px; }
+.acts button { background: oklch(.29 .07 var(--h)); }
+.acts button:hover { background: oklch(.25 .06 var(--h)); }
+.acts button[aria-pressed=true] { background: var(--accent); }
+.trace { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 28px 40px; align-items: start; }
+.map { display: grid; gap: 10px; }
+.map section { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: oklch(.29 .065 var(--h)); }
+.map section > span { font-size: 14px; color: var(--soft); }
+.map section > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.node { position: relative; padding: 6px 12px; border-radius: 8px; border: 1px solid oklch(.52 .06 var(--h)); font: 14px/1.5 ui-monospace, Menlo, 'PingFang SC', monospace; }
+.node.on { background: var(--accent); border-color: var(--accent); color: var(--on); font-weight: 700; }
+.node i { font-style: normal; margin-left: 8px; padding-left: 8px; border-left: 1px solid currentColor; }
+.steps { padding-left: 1.6em; }
+.steps li::marker { color: var(--accent); font-weight: 700; }
+.steps b { font-family: ui-monospace, Menlo, 'PingFang SC', monospace; font-size: 14px; }
+
+nav { position: static; display: flex; gap: 4px; overflow-x: auto; background: var(--bg); padding: 8px max(8px, 4vw - 8px, (100% - 1240px) / 2 - 12px); border-bottom: 1px solid var(--line); z-index: 2; }
+nav a { flex: none; padding: 9px 12px; border-radius: 8px; text-decoration: none; color: var(--soft); }
+nav a:hover { background: var(--raise); color: var(--ink); }
+@media (min-width: 900px) { nav { position: sticky; top: 0; } }
+
+.cmd { margin-top: 24px; border-radius: 12px; background: var(--panel); }
+.alt .cmd { background: var(--bg); }
+.cmd header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 0 18px; }
+.cmd pre { margin: 0; padding: 8px 18px 18px; overflow-x: auto; font: 14px/1.8 ui-monospace, Menlo, 'PingFang SC', monospace; }
+
+.files { margin-top: 28px; }
+.file { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 6px 36px; padding: 20px 0; border-top: 1px solid var(--line); }
+.file h3 { font-family: ui-monospace, Menlo, monospace; font-size: 16px; overflow-wrap: anywhere; }
+.file .bar { height: 8px; margin: 10px 0 4px; border-radius: 4px; background: var(--accent); }
+.file .parts { margin-top: 8px; color: var(--soft); font-size: 15px; }
+
+.flow { list-style: none; counter-reset: n; padding: 0; margin-top: 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 28px; }
+.flow li { counter-increment: n; margin: 0; border-top: 6px solid var(--accent); padding-top: 14px; }
+.flow li::before { content: counter(n); font: 400 40px/1 var(--title); color: var(--accent); }
+.flow h3 { margin: 6px 0; }
+.flow p { font-size: 15px; }
+
+.scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 18px; }
+.scale div { padding: 12px 14px 16px; font-size: 15px; line-height: 1.5; }
+.scale b { display: block; font-size: 17px; }
+
+.hues { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.hues button { background: oklch(.83 .13 var(--b)); color: oklch(.2 .05 var(--b)); }
+.hues button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--ink); }
+
+table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 15px; }
+th { text-align: left; font-weight: 600; color: var(--soft); }
+th, td { padding: 10px 20px 10px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+td:first-child { white-space: nowrap; }
+h3 + table { margin-top: 8px; }
+.sub { margin-top: 40px; }
+@media (max-width: 860px) { .trace { grid-template-columns: minmax(0, 1fr); } .scale { grid-template-columns: minmax(0, 1fr); } .scale div { border-radius: 8px; } }
+@media (max-width: 640px) {
+  .file { grid-template-columns: minmax(0, 1fr); }
+  .map section { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .stack thead { display: none; } .stack tr { display: grid; padding-block: 12px; border-bottom: 1px solid var(--line); }
+  .stack td, .stack td:first-child { display: flow-root; border: 0; padding: 3px 0 3px 6em; white-space: normal; }
+  .stack td::before { content: attr(data-l); float: left; width: 5.5em; margin-left: -6em; color: var(--soft); }
+}
+@media (prefers-reduced-motion: reduce) { :root { transition: none; } }
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <h1>动漫下载器代码手册</h1>
+  <p>一个只在自己 Mac 上运行的程序：在网页里找片，把酷播的免费剧集存成 mp4，再在网页里看。后端是 Python 标准库加 Playwright，前端是一个不用打包的 HTML 文件。选一个动作，看它依次经过哪里。</p>
+  <div class="acts" role="group" aria-label="选一个动作" id="acts"></div>
+  <div class="trace">
+    <div class="map" id="map"></div>
+    <ol class="steps" id="steps" aria-live="polite"></ol>
+  </div>
+</header>
+
+<nav aria-label="章节">
+  <a href="#run">运行</a><a href="#files">文件</a><a href="#download">下载</a><a href="#page">网页</a><a href="#ai">AI 版</a><a href="#seasons">季度和系列</a><a href="#safety">局域网和安全</a><a href="#api">接口</a><a href="#data">数据和设置</a><a href="#numbers">可调的数字</a><a href="#tests">测试和历史</a>
+</nav>
+
+<main>
+<section class="band" id="run">
+  <h2>一条命令就能跑起来</h2>
+  <p>要先装好 uv、Google Chrome 和 ffmpeg。Python 3.11 以上和依赖由 uv 自动处理，运行时依赖只有 Playwright，它直接用已装的 Chrome。</p>
+  <div class="cmd"><header><b>网页版</b><button type="button" class="copy">复制</button></header><pre>brew install uv ffmpeg     # 只需一次
+uv run app.py              # 自动打开 http://127.0.0.1:8765，Ctrl+C 退出</pre></div>
+  <div class="cmd"><header><b>命令行版</b><button type="button" class="copy">复制</button></header><pre>uv run download.py "鬼灭之刃" --list             # 只看有哪些集
+uv run download.py "鬼灭之刃" -e 1-3,8 --pick 1  # 第 1 个搜索结果的 1、2、3、8 集
+uv run download.py "鬼灭之刃" -e all             # 全部，已有的跳过</pre></div>
+  <p class="soft" style="margin-top:20px">网页版的参数：<code>--port</code> 换端口，<code>--output</code> 换保存位置，<code>--no-open</code> 不自动开浏览器。命令行版也有 <code>--output</code>；不写集数时只下第 1 集。改了 Python 文件要重启程序，改了 HTML 刷新页面就行。</p>
+</section>
+
+<section class="band alt" id="files">
+  <h2>六个 Python 文件，两个网页</h2>
+  <p>横条是行数，最长的是主页面。依赖方向是单向的：<code>app.py</code> 用其他所有模块，其他模块都不认识它；<code>download.py</code> 在最底层，单独就能跑。</p>
+  <div class="files" id="filelist"></div>
+</section>
+
+<section class="band" id="download">
+  <h2>下载：让网页自己签名，程序只听结果</h2>
+  <p>播放页的接口请求带签名。程序不去破解，而是在后台 Chrome 里打开那一页，等页面自己把播放列表请求回来，再读它的内容。</p>
+  <ol class="flow">
+    <li><h3>搜片名</h3><p><code>search()</code> 直接请求搜索接口，不用开 Chrome。</p></li>
+    <li><h3>读剧集和梗概</h3><p><code>Site.show()</code> 打开播放页。搜索接口会漏掉长列表中间的集数，所以以播放页为准。</p></li>
+    <li><h3>拿播放列表</h3><p><code>Site.playlist()</code> 打开那一集，截下带 <code>#EXTINF</code> 的 m3u8。</p></li>
+    <li><h3>下分片</h3><p><code>save_episode()</code> 并行下载、按顺序写进临时文件，长度不符就重试。</p></li>
+    <li><h3>合并并核对</h3><p>ffmpeg 不重新编码，只换成 mp4。时长对得上才改成正式文件名。</p></li>
+  </ol>
+  <div class="two">
+    <div><h3>文件放在哪</h3><p><code>downloads/片名/片名 - 集名.mp4</code>。文件名里的特殊字符换成下划线。中途失败或取消会清掉临时文件，所以看到的 mp4 都是完整的。</p></div>
+    <div><h3>队列怎么走</h3><p>网页版一次下一集。暂停是下完当前这集再停，取消是下完手上的分片就停。队列只在内存里，重启程序就没了；重新选一次，已有的集数会跳过。</p></div>
+    <div><h3>删除</h3><p>移到 Mac 的废纸篓，不是彻底删除。整部都选时连文件夹一起移。还有任务在下这部片时，文件夹会留着。移动失败就保留原文件。</p></div>
+    <div><h3>下不了的</h3><p>加密视频、会员内容和更高清晰度。程序从不登录，只拿未登录访客能看的。</p></div>
+  </div>
+</section>
+
+<section class="band alt" id="page">
+  <h2>网页：一个文件，两种界面</h2>
+  <p>左上角的“经典 / AI”切换整个界面。两边共用季度、收藏、档案、下载、片库和设置，区别只在怎么找片。</p>
+  <div class="two">
+    <div><h3>经典版</h3><p>“搜索”边打字边搜，没输入时显示热播榜、最近更新和猜你喜欢。“分类”按类型、地区、语言、年份、状态和排序筛选。</p></div>
+    <div><h3>AI 版</h3><p>左边一直是聊天，右边是片子。还没聊天时，把 AI 按档案挑的和网站自己的推荐交替排在一起。</p></div>
+    <div><h3>片子页</h3><p>故事梗概、选集、系列时间线、看过、评分、收藏。海报会从列表里放大过来。</p></div>
+    <div><h3>播放页</h3><p>记住每集看到哪，接着放，自动下一集。空格播放或暂停，左右键快退快进 10 秒，F 全屏。</p></div>
+  </div>
+  <h3 class="sub">颜色跟着海报走</h3>
+  <p>页面把海报缩成 28×40 像素，按鲜艳程度投票选出主色相，写进 <code>--h</code>，其余颜色都由它算出来。这份文档用的是同一套颜色，点一下试试：</p>
+  <div class="hues" id="hues" role="group" aria-label="换主色"></div>
+  <div class="two">
+    <div><h3>写法上的约定</h3><ul><li>片名来自网站，一律用 <code>textContent</code> 放进页面，不拼 HTML。</li><li>地址写成 <code>#/show</code> 而不是 <code>#show</code>，免得浏览器跳到同名元素。</li><li>重画之前先比较内容，不打断点击、焦点和滚动位置。</li></ul></div>
+    <div><h3>存在浏览器里的</h3><p><code>posters</code> 片名对应的海报，<code>hue</code> 当前色相，<code>mode</code> 经典或 AI，<code>talk</code> 最近 40 条对话和结果，<code>watched</code> 与 <code>now</code> 是观看进度的本地副本，正本在 <code>progress.json</code>。</p></div>
+  </div>
+</section>
+
+<section class="band" id="ai">
+  <h2>AI 只负责填表，动手的是程序</h2>
+  <p>模型没有任何工具权限。每次提问，它只能按固定格式回答，由 <code>ai.py</code> 核对后再决定显示什么、做什么。</p>
+  <ol class="flow">
+    <li><h3>整理资料</h3><p>口味、看过的、片库、现有条件、网站在推的片子，加上最近 10 条对话。</p></li>
+    <li><h3>问模型</h3><p>回答里有挑的片、差一点的、筛选条件、要执行的操作和要记的喜好。</p></li>
+    <li><h3>需要时查列表</h3><p>新番这类它不知道的，会先填查询条件。程序去网站查好，再问第二次。</p></li>
+    <li><h3>逐个核对</h3><p>每个片名都去酷播搜。搜不到的去掉，看过的和不想看的也去掉。</p></li>
+    <li><h3>执行</h3><p>打开页面和播放直接做，下载一定先问，标记看下面的滑杆。</p></li>
+  </ol>
+  <h3 class="sub">由谁回答</h3>
+  <table class="stack"><thead><tr><th>选项</th><th>怎么连</th><th>资料去哪</th></tr></thead><tbody>
+    <tr><td>Claude</td><td>运行本机的 <code>claude -p</code>，用 Claude Code 的登录和额度，不用 API key。工具、插件和会话记录全部关掉。</td><td>发给 Claude：口味、最多 200 部看过的和评分、收藏、片库里的片名、对话</td></tr>
+    <tr><td>Qwen</td><td>本机 OpenAI 格式的服务。oMLX 的密钥直接读它自己的设置，不另存；其他服务填一次密钥。</td><td>不离开这台电脑</td></tr>
+  </tbody></table>
+  <h3 class="sub">往档案里记多少</h3>
+  <p>设置里的滑杆，默认在中间。自己点的星星和收藏不受影响。</p>
+  <div class="scale" id="scale"></div>
+  <div class="two">
+    <div><h3>不全听模型的</h3><ul><li>你说“9 分”，由程序换算成 5 星，因为模型常算错。</li><li>只有你说到过、或正显示在旁边的片子才会被标记。</li><li>片名不会被当成喜好记下来。</li><li>译名不同、季数不同、同名电影，由 <code>best_match()</code> 判断。</li></ul></div>
+    <div><h3>首页什么时候重挑</h3><ul><li>档案里不到 3 条记录：不挑，只放网站推荐。</li><li>挑好的只剩不到 3 部没处理：重挑。</li><li>档案变了 3 处以上且过了 1 小时，或有任何变化且过了 1 天：重挑。</li><li>没有可用的模型：按你给高分的类型，从网站评分榜里取。</li></ul></div>
+  </div>
+</section>
+
+<section class="band alt" id="seasons">
+  <h2>季度榜和时间线：Bangumi 出榜，酷播出片</h2>
+  <p>难点是认出两边的同一部片。<code>seasons.match()</code> 比较片名、别名、季数和年份，原则是认错季比找不到更糟，拿不准就算没有。</p>
+  <div class="two">
+    <div><h3>季度榜</h3><ul><li>从 1990 年起，只算 TV 和网络动画，去掉短篇、小剧场和总集篇。</li><li>季度开始前 10 天内开播的，算进新一季。</li><li>评分人数不够的不上榜；正在播的一季和片子少的老季度放宽。</li><li>同一季里，酷播的一部片只能对应一个条目，名字最像的得到它。</li><li>Bangumi 没回应时，用上次存下的榜单。</li></ul></div>
+    <div><h3>没找到的，换译名再找</h3><p>把没找到的片子合成一次提问，请当前的模型列出别的译名，再搜一遍。每部只问一次，结果记在 <code>seasons.json</code>。猜的译名要年份完全一致才算数。</p><p style="margin-top:10px">打开“只看酷播上有的”，没找到的不显示，后面的往前补。酷播没回应的会保留，因为那不等于没有。</p></div>
+    <div><h3>系列时间线</h3><ul><li>从当前这部出发，沿着前传、续集和主线故事一路找。</li><li>番外、衍生和不同演绎，评分人数够多才列。</li><li>总集篇默认收起；还没开播的也会显示。</li><li>酷播合成一部、Bangumi 分成两半的，合并成一行。</li></ul></div>
+    <div><h3>看到哪了</h3><p>时间线把档案和观看进度合在一起：标出看过的、看到第几集、下一部该看什么。点圆点就能标记看过。</p></div>
+  </div>
+</section>
+
+<section class="band" id="safety">
+  <h2>局域网默认关闭，开了也要配对</h2>
+  <p>本机和局域网用两个独立的监听。<code>127.0.0.1</code> 那个始终不变，所以请求来自哪边一看便知。</p>
+  <div class="two">
+    <div><h3>配对</h3><ul><li>Mac 的设置页显示 6 位码，限时、只能用一次，错太多次就作废。</li><li>设备拿到一个 HttpOnly cookie；Mac 上只存它的哈希。</li><li>随时可以在 Mac 上移除设备，它下次请求就会回到配对页。</li></ul></div>
+    <div><h3>只能在 Mac 上做的</h3><ul><li>开关局域网、看配对码、移除设备</li><li>填写本地模型的密钥</li><li>在访达中显示文件</li></ul><p style="margin-top:8px">其余都能用，包括下载和删除，改动的是 Mac 上的文件。</p></div>
+    <div><h3>挡住别的网站</h3><ul><li>检查 <code>Host</code>、<code>Origin</code> 和 <code>Sec-Fetch-Site</code>，别的网页不能借浏览器来调用。</li><li>局域网只接受私有地址，以及家庭网络 IP 或 <code>.local</code> 名字。</li><li>POST 只收 JSON，最多读 1 MB；片子和剧集的编号按格式检查。</li></ul></div>
+    <div><h3>要知道的风险</h3><p>局域网走的是没有加密的 http，同一网络里的人理论上能看到内容。只在信得过的 Wi-Fi 里打开。</p></div>
+  </div>
+  <h3 class="sub">哪些东西会离开这台电脑</h3>
+  <table class="stack"><thead><tr><th>去哪</th><th>发什么</th><th>什么时候</th></tr></thead><tbody>
+    <tr><td>酷播</td><td>片名、筛选条件，以及播放页、海报和视频的请求</td><td>搜索、推荐、读剧集、下载</td></tr>
+    <tr><td>Bangumi</td><td>季度日期、片名、条目编号和海报请求，不带个人信息</td><td>季度榜、系列时间线</td></tr>
+    <tr><td>Claude</td><td>上面“由谁回答”里列的资料；找译名时只发片名、别名和开播日期</td><td>选了 Claude 时</td></tr>
+    <tr><td>Google Fonts</td><td>请求标题字体</td><td>打开网页时</td></tr>
+  </tbody></table>
+</section>
+
+<section class="band alt" id="api">
+  <h2>38 个接口，都在 app.py 里</h2>
+  <p>出错时统一返回 <code>{"error": "给人看的中文"}</code>：400 格式不对，401 没配对，403 不允许，502 是外部服务或操作失败。没有另外说明的 POST 返回最新的下载队列。</p>
+  <h3 class="sub">读取，GET</h3>
+  <table class="stack"><thead><tr><th>路径</th><th>参数</th><th>返回</th></tr></thead><tbody id="gets"></tbody></table>
+  <h3 class="sub">操作，POST</h3>
+  <table class="stack"><thead><tr><th>路径</th><th>内容</th><th>作用</th></tr></thead><tbody id="posts"></tbody></table>
+  <p class="soft" style="margin-top:20px">此外还有 <code>/</code> 返回页面，<code>/video?title=…&amp;name=…</code> 播放视频，支持 Range，所以能拖动进度。</p>
+</section>
+
+<section class="band" id="data">
+  <h2>个人数据都在项目文件夹里，都不进 git</h2>
+  <p>每个文件先写 <code>.tmp</code> 再替换，中途断电不会留下半个文件。想备份口味和评分，复制 <code>profile.json</code> 就够了。</p>
+  <table class="stack"><thead><tr><th>文件</th><th>内容</th><th>删掉会怎样</th></tr></thead><tbody id="datafiles"></tbody></table>
+  <h3 class="sub">config.toml</h3>
+  <table class="stack"><thead><tr><th>名称</th><th>现在的值</th><th>作用</th></tr></thead><tbody>
+    <tr><td><code>domain</code></td><td><code>kubb.tv</code></td><td>网站换域名时改这里</td></tr>
+    <tr><td><code>ai_model</code></td><td><code>claude-sonnet-5-6</code></td><td>AI 版用的 Claude 模型</td></tr>
+    <tr><td><code>ai_effort</code></td><td><code>medium</code></td><td>思考程度，越高越慢</td></tr>
+    <tr><td><code>local_ai</code></td><td><code>http://127.0.0.1:8039/v1</code></td><td>本机模型的地址</td></tr>
+  </tbody></table>
+</section>
+
+<section class="band alt" id="numbers">
+  <h2>想调快慢或标准，改这些数字</h2>
+  <table class="stack"><thead><tr><th>位置</th><th>值</th><th>管什么</th></tr></thead><tbody id="nums"></tbody></table>
+</section>
+
+<section class="band" id="tests">
+  <h2>53 个测试，不碰真网站</h2>
+  <p>用 <code>uv run pytest</code> 运行，大约 20 秒。网站、Bangumi 和模型都换成假的，所以网站改版时测试照样会通过，要靠实际下载一集来发现。</p>
+  <div class="two">
+    <div><h3>test_download.py，9 个</h3><p>集数写法、文件名、播放列表解析、拒绝加密视频、失败后不留半个文件、梗概和剧集读取。</p></div>
+    <div><h3>test_app.py，44 个</h3><p>队列、推荐、分类、拖动播放、档案、收藏、删除、两种模型、AI 核对、季度匹配、译名、时间线、配对和进度共用；还检查视频和个人数据确实被 git 忽略。</p></div>
+  </div>
+  <h3 class="sub">改代码前要知道的</h3>
+  <ul style="padding-left:1.3em;max-width:76ch">
+    <li>只支持 macOS：废纸篓、访达和本机名字用的都是系统自带命令。</li>
+    <li><code>domain</code> 只管域名。接口子域名 <code>rankv21</code> 和各个路径写在 <code>download.py</code> 里，网站改接口时要改那里。</li>
+    <li>网页脚本没有自动测试，改完要在浏览器里看，电脑和手机宽度都看。</li>
+    <li><code>.gitignore</code> 忽略了 <code>*.ts</code> 和 <code>lib/</code>。前者是为视频分片写的，以后若加 TypeScript 文件，会被悄悄漏掉。</li>
+  </ul>
+  <h3 class="sub">怎么一步步做到现在</h3>
+  <table class="stack"><thead><tr><th>提交</th><th>日期</th><th>加了什么</th></tr></thead><tbody id="log"></tbody></table>
+  <p class="soft small" style="margin-top:28px">内容按 2026-12-28 工作目录里的代码整理，包括当时还没提交的改动。</p>
+</section>
+</main>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // `反引号` 里的显示成代码
+  const text = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+  const rows = (id, list) => {
+    const heads = [...$(id).closest('table').querySelectorAll('th')].map((h) => h.textContent);
+    $(id).innerHTML = list.map((r) => `<tr>${r.map((c, i) => `<td data-l="${heads[i]}">${text(c)}</td>`).join('')}</tr>`).join('');
+  };
+
+  // ---- 代码地图 ----
+  const MAP = [
+    ['网页', ['index.html', 'pair.html']],
+    ['程序', ['app.py', 'lan.py', 'download.py', 'ai.py', 'seasons.py', 'series.py']],
+    ['本机工具', ['Chrome', 'ffmpeg', 'Claude Code', 'Qwen', '废纸篓']],
+    ['网上', ['酷播', 'Bangumi']],
+    ['本机文件', ['downloads/', 'profile.json', 'progress.json', 'settings.json', 'seasons.json', 'series.json', 'lan.json', 'ai.json']],
+  ];
+  const ACTS = {
+    下载一集: [
+      ['index.html', '把选好的集数发到 /api/download'],
+      ['app.py', '放进队列，后台线程一次取一集'],
+      ['download.py', '请 Chrome 打开这一集的播放页'],
+      ['Chrome', '页面自己签名并请求播放列表'],
+      ['酷播', '返回 m3u8，然后是一个个分片'],
+      ['ffmpeg', '合并成 mp4，核对时长'],
+      ['downloads/', '全部对得上，才出现正式文件'],
+    ],
+    搜片: [
+      ['index.html', '停止打字半秒后发出搜索'],
+      ['app.py', '转给下载模块'],
+      ['download.py', '直接请求搜索接口，不开 Chrome'],
+      ['酷播', '返回最多 20 部'],
+      ['index.html', '画成海报墙，并记住海报地址'],
+    ],
+    问AI: [
+      ['index.html', '发送这句话、最近的对话和现有条件'],
+      ['app.py', '交给选片助手'],
+      ['profile.json', '取出看过的、评分和喜好'],
+      ['Claude Code|Qwen', '由选中的那个按固定格式回答'],
+      ['ai.py', '去掉不合格的，逐个片名去核对'],
+      ['酷播', '确认真的有这部片'],
+      ['index.html', '显示片子，执行标记或先问要不要下载'],
+    ],
+    看季度榜: [
+      ['index.html', '请求某一季'],
+      ['app.py', '按设置里的地区筛选'],
+      ['seasons.json', '存过而且够新就直接用'],
+      ['Bangumi', '否则重新取评分和人数'],
+      ['seasons.py', '给每部片找酷播上的同一季'],
+      ['酷播', '按片名、短名和别名搜索'],
+      ['Claude Code|Qwen', '没找到的，问一次别的译名再搜'],
+    ],
+    系列时间线: [
+      ['index.html', '打开一部动漫时请求'],
+      ['series.py', '找到它在 Bangumi 上的条目'],
+      ['Bangumi', '沿前传和续集走完整个系列'],
+      ['series.json', '存下来，一周内不再问'],
+      ['seasons.py', '用同一套规则找酷播上的各季'],
+      ['酷播', '返回能看的'],
+      ['index.html', '和看过的、看到哪合在一起'],
+    ],
+    在iPad上看: [
+      ['pair.html', '第一次打开时填 6 位码'],
+      ['lan.py', '核对配对码，发给设备一个 cookie'],
+      ['lan.json', '记下设备名和 cookie 的哈希'],
+      ['app.py', '验过 cookie，按 Range 发送视频'],
+      ['downloads/', '读 Mac 上的 mp4'],
+      ['progress.json', '每看 5 秒记一次，各设备共用'],
+    ],
+    删除: [
+      ['index.html', '选好集数并确认'],
+      ['app.py', '检查文件都在，看有没有任务还在下这部片'],
+      ['废纸篓', '移过去，随时能放回原处'],
+      ['downloads/', '全删时文件夹也一起离开'],
+    ],
+  };
+  $('map').innerHTML = MAP.map(([name, nodes]) => `<section><span>${name}</span><div>${nodes.map((n) => `<div class="node" data-n="${n}">${n}</div>`).join('')}</div></section>`).join('');
+  $('acts').innerHTML = Object.keys(ACTS).map((a) => `<button type="button" data-a="${a}">${a.replace('AI', ' AI').replace('iPad', ' iPad ')}</button>`).join('');
+  const trace = (name) => {
+    for (const b of $('acts').children) b.setAttribute('aria-pressed', b.dataset.a === name);
+    for (const n of document.querySelectorAll('.node')) {
+      const at = ACTS[name].flatMap(([ids], i) => (ids.split('|').includes(n.dataset.n) ? i + 1 : []));
+      n.className = 'node' + (at.length ? ' on' : '');
+      n.innerHTML = n.dataset.n + (at.length ? `<i>${at.join('、')}</i>` : '');
+    }
+    $('steps').innerHTML = ACTS[name].map(([ids, what]) => `<li><b>${ids.replace('|', ' 或 ')}</b><br>${what}</li>`).join('');
+  };
+  $('acts').onclick = (e) => { const b = e.target.closest('button'); if (b) trace(b.dataset.a); };
+  trace('下载一集');
+
+  // ---- 文件 ----
+  const FILES = [
+    ['web/index.html', 1716, '整个界面：样式、结构和脚本都在这一个文件里，没有框架，也没有打包步骤。', '脚本用 `// ----` 分段：海报、视图、标记、搜索、首页、分类、记录程度、季度榜、设置、选集、系列、下载、硬盘、播放、片库、AI、收藏、档案。'],
+    ['app.py', 883, '本地服务器。接收网页的请求，管理队列和个人数据，决定谁能访问。', '`Handler` 路由和访问检查，`Queue` 下载和删除，`Profile` 看过、评分、收藏和喜好，`Progress` 观看进度，`Settings` 设置，`SiteLists` 推荐和分类的缓存，`make_server()` 把它们接起来。'],
+    ['ai.py', 688, '选片助手。准备资料、问模型、核对回答。', '`Brain` 选择 Claude 或本机模型，`ask_claude()` 和 `call_local()` 真正发问，`Assistant.reply()` 聊天，`pick_home()` 首页，`portrait()` 写口味，`best_match()` 认出同一部片。提示词和回答格式在文件开头。'],
+    ['download.py', 479, '和酷播打交道的全部代码，也是命令行版。', '`search()` 和 `hot_lists()` 直接请求，`Site` 用 Chrome 读页面，`save_episode()` 下载合并，`parse_ranges()` 看懂 1-3,8。'],
+    ['seasons.py', 346, '每一季评分最高的动画，以及它们在酷播上是哪一部。', '`top_rated()` 取榜单，`match()` 判断是不是同一季，`find()` 换几种名字搜，`Seasons` 缓存和补找译名。'],
+    ['lan.py', 153, '让同一网络的其他设备进来。', '`Lan` 开关、配对码和设备名单，`LanServer` 单独的监听，`own_host()` 只认这台 Mac 的名字。'],
+    ['series.py', 140, '一个系列的所有季、剧场版和番外。', '`Series._walk()` 沿关系找，`of()` 排好顺序并合并。'],
+    ['web/pair.html', 48, '没配对的设备看到的唯一页面：填 6 位码。', '自己认出 iPhone、iPad 等，作为设备名。'],
+    ['test_app.py', 928, '服务器、AI、季度、系列和局域网的测试。', ''],
+    ['test_download.py', 113, '下载模块的测试。', ''],
+  ];
+  $('filelist').innerHTML = FILES.map(([name, n, what, parts]) => `<div class="file"><div><h3>${name}</h3><div class="bar" style="width:${n / 17.16}%"></div><span class="soft small">${n} 行</span></div><div><p>${what}</p>${parts ? `<p class="parts">${text(parts)}</p>` : ''}</div></div>`).join('')
+    + `<div class="file"><div><h3>其他</h3></div><div><p>${text('`README.md` 使用说明；`config.toml` 域名和模型；`pyproject.toml` 和 `uv.lock` 依赖；`.gitignore` 挡住视频和个人数据；`docs/` 这份手册。本机还有不进 git 的 `reference/`，是早期抓下来的接口样本，程序不用它。')}</p></div></div>`;
+
+  // ---- 记录程度 ----
+  $('scale').innerHTML = [
+    ['不记', '什么都不写。让它标记时只给一个按钮。'], ['先问我', '看过、评分、收藏和喜好，每次都问。'],
+    ['明说才记', '说了看过或打分就记，喜好先问。默认。'], ['主动记', '说出口的长期喜好也直接记，可撤销。'],
+    ['尽量都记', '还会从反应里推断口味，可能记错。'],
+  ].map(([name, what], i) => `<div style="background:oklch(${.27 + i * .06} ${.04 + i * .018} var(--h))"><b>${name}</b>${what}</div>`).join('');
+
+  // ---- 颜色 ----
+  $('hues').innerHTML = [['海蓝', 235], ['绯红', 15], ['琥珀', 75], ['青绿', 175], ['紫藤', 310]].map(([name, h]) => `<button type="button" style="--b:${h}" data-h="${h}" aria-pressed="${h === 235}">${name}</button>`).join('');
+  $('hues').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    document.documentElement.style.setProperty('--h', b.dataset.h);
+    for (const x of $('hues').children) x.setAttribute('aria-pressed', x === b);
+  };
+
+  // ---- 表格 ----
+  rows('gets', [
+    ['`/api/info`', '', '网站地址、保存位置、分类和筛选项、当前季度、是不是别的设备'],
+    ['`/api/search`', '`q`', '搜索结果'],
+    ['`/api/show`', '`key` `title`', '故事梗概和全部剧集，标出已下载的'],
+    ['`/api/recommend`', '`kind`', '热播、最近更新和猜你喜欢，按设置筛过'],
+    ['`/api/browse`', '`kind` 和筛选项 `page`', '分类页的一页'],
+    ['`/api/season`', '`year` `quarter` `top`', '一季的评分榜'],
+    ['`/api/season/site`', '`year` `quarter` `top`', '榜上各片在酷播的对应，还没查到的不返回'],
+    ['`/api/series`', '`key` `title` 等', '系列时间线'],
+    ['`/api/state`', '', '下载队列，以及进度和档案的变动计数'],
+    ['`/api/library`', '', '片库里的片子、集数和大小'],
+    ['`/api/disk`', '', '硬盘剩余和总容量'],
+    ['`/api/progress`', '', '所有观看进度'],
+    ['`/api/profile`', '', '档案和 AI 写的口味'],
+    ['`/api/settings`', '', '设置和可选项'],
+    ['`/api/brain`', '', '当前模型和可用的模型，不含密钥'],
+    ['`/api/ai`', '', 'AI 正在做哪一步'],
+    ['`/api/home`', '', '按档案挑好的片，以及该不该重挑'],
+    ['`/api/home/genres`', '`page`', '不用模型，按高分类型取的片'],
+    ['`/api/lan`', '', '地址、配对码和设备，只限 Mac'],
+  ]);
+  rows('posts', [
+    ['`/api/download`', '`key` `title` `episodes`', '加进队列'],
+    ['`/api/pause`', '`paused`', '暂停或继续'],
+    ['`/api/remove`', '`id`', '移除或取消一项，不动已下好的文件'],
+    ['`/api/retry`', '`id`', '重试失败的一集'],
+    ['`/api/clear`', '', '清掉已完成的记录，不动文件'],
+    ['`/api/delete`', '`title` `episodes`', '把下好的集数移到废纸篓'],
+    ['`/api/open`', '`title`', '在访达中显示，只限 Mac'],
+    ['`/api/progress`', '`watched` `now` `old`', '记录看到哪，返回变动计数'],
+    ['`/api/mark`', '`show` 加 `seen` `stars` `fav` `skip`', '标记一部片，返回档案'],
+    ['`/api/taste`', '`text` `like`', '加或删一个喜好，返回档案'],
+    ['`/api/portrait`', '', '让 AI 写口味，至少看过 3 部，返回档案'],
+    ['`/api/settings`', '要改的项', '保存设置并返回'],
+    ['`/api/brain`', '`use` `model` 或 `key`', '切换模型；填密钥只限 Mac'],
+    ['`/api/ai`', '`message` `history` `conditions` 等', '聊天，返回片子和操作'],
+    ['`/api/home`', '`mode` `told`', '重挑、换一批或再来一些'],
+    ['`/api/season/names`', '`ids`', '问译名后再找，返回对应的片'],
+    ['`/api/series/names`', '同时间线', '问译名后再找，返回时间线'],
+    ['`/api/lan`', '`on` `forget` 或 `code`', '开关、移除设备、换配对码，只限 Mac'],
+    ['`/api/pair`', '`code` `name`', '配对，只给局域网设备用'],
+  ]);
+  rows('datafiles', [
+    ['`downloads/`', '下好的视频', '视频没了，可以重新下载'],
+    ['`profile.json`', '看过、评分、收藏、不想看、喜好、AI 写的口味、首页推荐', '口味记录全部丢失。文件损坏时会改名成 `profile.broken.json`，不会被覆盖'],
+    ['`progress.json`', '每集看到第几秒，最近在看哪部', '会从还留着副本的浏览器里补回来'],
+    ['`settings.json`', '类型、地区、榜单、开关、记录程度', '回到默认'],
+    ['`seasons.json`', '各季榜单和问到的译名', '重新获取，译名要再问一次模型'],
+    ['`series.json`', '系列关系', '重新获取'],
+    ['`lan.json`', '开关、设备名、cookie 的哈希', '局域网关闭，设备要重新配对'],
+    ['`ai.json`', '选的模型，手动填的密钥。只有本人可读', '回到 Claude'],
+  ]);
+  rows('nums', [
+    ['`download.py`', '30 秒', '等播放页请求视频的上限，`PAGE_TIMEOUT`'],
+    ['`download.py`', '4 个，4 次', '同时下几个分片，每个试几次'],
+    ['`download.py`', '5 秒或 1%', '时长允许差多少，取较大的'],
+    ['`app.py`', '3 小时', '推荐和分类页存多久，`RECOMMEND_HOURS`'],
+    ['`ai.py`', '120 秒', '等模型回答的上限，`TIMEOUT`'],
+    ['`ai.py`', '8 秒', '核对片名的时间，没来得及的会注明，`CHECK_SECONDS`'],
+    ['`seasons.py`', '300 人，100 人', '上榜要多少人评分，以及放宽后的标准'],
+    ['`seasons.py`', '30 部', '一季的榜单长度，`SHOWS`'],
+    ['`seasons.py`', '6 小时，7 天', '当季和往季榜单存多久'],
+    ['`seasons.py`', '15 部', '一次问模型几部的译名，`AT_ONCE`'],
+    ['`series.py`', '7 天，40 部', '系列关系存多久，主线最多几部'],
+    ['`series.py`', '300、900、1000 人', '番外、总集篇、衍生和不同演绎各要多少人评分才列出'],
+    ['`lan.py`', '15 分钟，5 次', '配对码有效期，可以错几次'],
+    ['`lan.py`', '365 天', '配对后多久要重新配对'],
+    ['`index.html`', '0.5 秒，3 秒', '下载时和平时多久问一次状态'],
+    ['`index.html`', '100 MB，15 秒', '每集大小和用时的粗估'],
+  ]);
+  rows('log', [
+    ['还没提交', '12-26', '故事梗概、“只看酷播上有的”、局域网访问和进度共用'],
+    ['`6cd50af`', '12-24', '系列时间线，用别的译名补找'],
+    ['`53b1442`', '12-24', '季度榜、记录程度、硬盘圆环，改用 Sonnet 5.6'],
+    ['`c4275f7`', '12-24', 'AI 版、个人档案、收藏、删除'],
+    ['`1ad8223`', '12-23', '推荐、设置、分类、页面内播放'],
+    ['`5b95347`', '12-23', '以海报为主的新界面，颜色跟着片子变'],
+    ['`b6aa369`', '12-23', '修正电影标签、大小提示和标签页悬停'],
+    ['`e2410a3`', '12-23', '第一版网页：搜索、队列、片库'],
+    ['`c7c11c4`', '12-23', '搜索和下载的命令行程序'],
+    ['`14efbfe` 到 `eec18a6`', '12-23', '建库、写计划、改名为 anime-downloader，共 4 次提交'],
+  ]);
+
+  for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.closest('.cmd').querySelector('pre').textContent); b.textContent = '已复制'; }
+    catch { b.textContent = '复制不了，请手动选中'; }
+    setTimeout(() => (b.textContent = '复制'), 2000);
+  };
+}
+</script>
+</body>
+</html>
