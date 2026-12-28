@@ -13,16 +13,19 @@ import threading
 import time
 import traceback
 import webbrowser
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import ai
 import download as d
+import lan
 import seasons
 import series
 
 INDEX = d.ROOT / "web" / "index.html"
+PAIR = d.ROOT / "web" / "pair.html"
 RECOMMEND_HOURS = 3  # how long a fetched list is reused
 # Region names as shown in the settings -> as the site writes them. Anything else is "其他".
 REGIONS = {
@@ -41,6 +44,7 @@ DEFAULTS = {
     "hideOwned": False,
     "hideSeen": False,
     "searchKinds": False,
+    "hideAway": False,  # on the season page, leave out what the site does not have
     "record": 2,  # how much the AI writes into the profile, 0 (nothing) to 4; see ai.RECORD
 }
 
@@ -55,9 +59,9 @@ def write_json(path, values):
     temp.replace(path)
 
 
-def fetch_episodes(show_key):
+def fetch_show(show_key):
     with d.Site() as site:
-        return site.episodes(show_key)
+        return site.show(show_key)
 
 
 def fetch_recommendations(kind):
@@ -121,6 +125,7 @@ class Profile:
     def __init__(self, path):
         self.path = path
         self._lock = threading.Lock()
+        self.changes = 0  # so that a page can tell when another device changed something
         self.values = {"marks": {}, "likes": [], "dislikes": [], "portrait": None, "home": None}
         if path.exists():
             try:
@@ -133,6 +138,7 @@ class Profile:
         values = {**self.values, **changes}
         write_json(self.path, values)
         self.values = values
+        self.changes += 1
 
     def version(self):
         """Changes whenever a rating does, so the page knows the portrait is out of date."""
@@ -210,6 +216,46 @@ class Profile:
         fresh = bool(portrait) and portrait["marks"] == self.version()
         values = {k: v for k, v in self.values.items() if k != "home"}
         return {**values, "portrait": portrait and {**portrait, "fresh": fresh}}
+
+
+class Progress:
+    """How far each episode was watched, on whichever device: {show: {episode: [seconds, length]}}"""
+
+    def __init__(self, path):
+        self.path = path
+        self._lock = threading.Lock()
+        self.changes = 0
+        self.values = {"watched": {}, "now": None}
+        try:
+            self.values |= json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, TypeError, ValueError):
+            pass
+
+    def add(self, watched, now=None, old=False):
+        """old: from a browser that kept its own record; only fills in what is missing here."""
+        if not all(isinstance(x, dict) for x in (watched, *dict(watched).values())):
+            raise ValueError("bad progress")
+        new = {
+            str(show)[:200]: {str(n)[:100]: [max(0, int(at)), max(0, int(length))]
+                              for n, (at, length) in episodes.items()}
+            for show, episodes in watched.items()
+        }  # fmt: skip
+        now = now and {"title": str(now["title"])[:200], "name": str(now["name"])[:100]}
+        with self._lock:
+            both = dict(self.values["watched"])
+            for show, episodes in new.items():
+                have = both.get(show, {})
+                both[show] = {**episodes, **have} if old else {**have, **episodes}
+            if old:
+                now = self.values["now"] or now
+            values = {"watched": both, "now": now or self.values["now"]}
+            if values != self.values:
+                write_json(self.path, values)
+                self.values = values
+                self.changes += 1
+
+    def reply(self):
+        return {**self.values, "changes": self.changes}
 
 
 class SiteLists:
@@ -489,10 +535,25 @@ def byte_range(header, size):
 
 
 class Handler(BaseHTTPRequestHandler):
-    queue = settings = lists = profile = brain = assistant = seasons = series = None  # set by make_server
+    # Set by make_server.
+    queue = settings = lists = profile = brain = assistant = seasons = series = progress = lan = None
+
+    @property
+    def outside(self):
+        """Whether this came from another device; see lan.py."""
+        return getattr(self.server, "outside", False)
+
+    def _paired(self):
+        try:
+            cookie = SimpleCookie(self.headers.get("Cookie", "")).get(lan.COOKIE)
+        except CookieError:
+            return False
+        return bool(cookie) and self.lan.knows(cookie.value)
 
     def _allowed(self):
         """Only this page may talk to the server, not other sites in the browser."""
+        if self.outside:
+            return self._from_own_page() and self._paired()
         port = self.server.server_address[1]
         hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
         origin = self.headers.get("Origin")
@@ -506,20 +567,50 @@ class Handler(BaseHTTPRequestHandler):
             and (opened or not elsewhere)
         )
 
-    def _send(self, status, body, kind="application/json"):
+    def _from_own_page(self):
+        host, origin = self.headers.get("Host"), self.headers.get("Origin")
+        port = self.server.server_address[1]
+        return lan.own_host(host, port) and origin in (None, f"http://{host}")
+
+    def _refuse(self):
+        """What someone who is not allowed gets: on another device, first the code to type."""
+        if self.outside and self._from_own_page() and not self._paired():
+            if self.path.split("?")[0] == "/" and self.command == "GET":
+                return self._send(200, PAIR.read_bytes(), "text/html")
+            return self._send(401, {"error": "这台设备还没配对，刷新页面填配对码"})
+        self._send(403, {"error": "forbidden"})
+
+    def _pair(self, raw):
+        if not self.outside or not self._from_own_page():
+            return self._send(403, {"error": "forbidden"})
+        try:
+            body = json.loads(raw)
+            token = self.lan.pair(str(body["code"]), str(body.get("name", "")))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return self._send(400, {"error": "请求格式不对"})
+        if not token:
+            time.sleep(0.5)
+            return self._send(403, {"error": "配对码不对或已过期，看一眼 Mac 设置页上现在的码"})
+        age = lan.COOKIE_DAYS * 86400
+        cookie = f"{lan.COOKIE}={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax"
+        self._send(200, {"ok": True}, cookie=cookie)
+
+    def _send(self, status, body, kind="application/json", cookie=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header("Content-Type", f"{kind}; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
 
     def _send_video(self, query):
         """Stream an episode. Ranges are what make seeking work."""
         if not self._allowed():
-            return self._send(403, {"error": "forbidden"})
+            return self._refuse()
         path = d.episode_path(self.queue.output, query.get("title", ""), query.get("name", ""))
         try:
             file = path.open("rb")
@@ -552,7 +643,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _answer(self, action):
         if not self._allowed():
-            return self._send(403, {"error": "forbidden"})
+            return self._refuse()
         try:
             self._send(200, action())
         except d.DownloadError as e:
@@ -569,24 +660,23 @@ class Handler(BaseHTTPRequestHandler):
         output = self.queue.output
         if url.path == "/":
             if not self._allowed():
-                return self._send(403, {"error": "forbidden"})
+                return self._refuse()
             return self._send(200, INDEX.read_bytes(), "text/html")
         if url.path == "/video":
             return self._send_video(query)
         routes = {
             "/api/info": lambda: {
-                "site": d.SITE, "domain": d.DOMAIN, "folder": str(output),
+                "site": d.SITE, "domain": d.DOMAIN, "folder": "Mac 上" if self.outside else str(output), "outside": self.outside,
                 "kinds": list(d.BROWSE_KINDS), "season": seasons.current(),
                 "firstYear": seasons.FIRST_YEAR, "filters": {k: list(v) for k, v in d.FILTERS.items()},
             },
             "/api/browse": lambda: self.lists.browse(valid_browse(query)),
             "/api/search": lambda: d.search(query["q"]),
-            "/api/episodes": lambda: [
-                {**e, "number": d.episode_number(e["name"]),
-                 "have": d.episode_path(output, query["title"], e["name"]).exists()}
-                for e in fetch_episodes(valid_key(query["key"]))
-            ],
-            "/api/state": self.queue.state,
+            "/api/show": lambda: self._show(valid_key(query["key"]), query["title"]),
+            "/api/state": lambda: {**self.queue.state(), "changes": {
+                "progress": self.progress.changes, "profile": self.profile.changes}},
+            "/api/progress": self.progress.reply,
+            "/api/lan": lambda: self._on_this_mac(self.lan.reply),
             "/api/disk": lambda: disk(output),
             "/api/library": lambda: library(output),
             "/api/settings": self.settings.reply,
@@ -611,9 +701,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(415, {"error": "json only"})
         raw = self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1_000_000))
 
+        if self.path == "/api/pair":
+            return self._pair(raw)
+
         def action():
             body = json.loads(raw)
-            if self.path == "/api/download":
+            if self.path == "/api/lan":
+                return self._on_this_mac(lambda: self._change_lan(body))
+            elif self.path == "/api/progress":
+                self.progress.add(body["watched"], body.get("now"), body.get("old") is True)
+                return {"changes": self.progress.changes}
+            elif self.path == "/api/download":
                 show = {"key": valid_key(body["key"]), "title": str(body["title"])}
                 self.queue.add(
                     show,
@@ -644,7 +742,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.profile.reply()
             elif self.path == "/api/brain":
                 if "key" in body:
-                    self.brain.connect(body["key"])
+                    self._on_this_mac(lambda: self.brain.connect(body["key"]))
                 else:
                     self.brain.choose(body["use"], body.get("model"))
                 return self.brain.reply()
@@ -662,12 +760,31 @@ class Handler(BaseHTTPRequestHandler):
                     body["mode"], [str(t)[:80] for t in body.get("told", [])]
                 )
             elif self.path == "/api/open":
-                self._show_folder(str(body["title"]))
+                self._on_this_mac(lambda: self._show_folder(str(body["title"])))
             else:
                 raise ValueError("unknown action")
             return self.queue.state()
 
         self._answer(action)
+
+    def _on_this_mac(self, action):
+        if self.outside:
+            raise d.DownloadError("这个只能在 Mac 上操作")
+        return action()
+
+    def _change_lan(self, body):
+        if "on" in body:
+            try:
+                self.lan.turn(body["on"] is True)
+            except OSError as e:
+                raise d.DownloadError("局域网端口打不开，可能被别的程序占用了") from e
+        elif "forget" in body:
+            self.lan.forget(str(body["forget"]))
+        elif body.get("code") == "new":
+            self.lan.new_code()
+        else:
+            raise ValueError("unknown change")
+        return self.lan.reply()
 
     def _season(self, query):
         """One season's shows by score, in the regions the user wants; "top" asks for fewer."""
@@ -697,6 +814,13 @@ class Handler(BaseHTTPRequestHandler):
         cards = {c["key"]: c for c in self.lists.owned([m for m in found.values() if m])}
         return {i: m and cards[m["key"]] for i, m in found.items()}
 
+    def _show(self, key, title):
+        found = fetch_show(key)
+        for e in found["episodes"]:
+            e["number"] = d.episode_number(e["name"])
+            e["have"] = d.episode_path(self.queue.output, title, e["name"]).exists()
+        return found
+
     def _show_folder(self, title):
         path = d.episode_path(self.queue.output, title, "").parent
         if not path.exists():
@@ -721,11 +845,15 @@ def make_server(output, port, folder=d.ROOT):
         "lists": lists,
         "brain": brain,
         "seasons": season_lists,
+        "progress": Progress(folder / "progress.json"),
+        "lan": lan.Lan(folder / "lan.json"),
         "series": series.Series(folder / "series.json", season_lists),
         "assistant": ai.Assistant(brain, lists, profile, settings, lambda: library(output)),
     }
     handler = type("BoundHandler", (Handler,), parts)
-    return ThreadingHTTPServer(("127.0.0.1", port), handler), queue
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    parts["lan"].attach(handler, server.server_address[1])
+    return server, queue
 
 
 def main():
@@ -741,6 +869,8 @@ def main():
     queue.start()
     url = f"http://127.0.0.1:{args.port}"
     print(f"动漫下载器：{url}（按 Ctrl+C 退出）", flush=True)
+    if server.RequestHandlerClass.lan.on:
+        print("局域网：" + "，".join(lan.addresses(args.port)), flush=True)
     if not args.no_open:
         webbrowser.open(url)
     try:

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动漫下载器</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=WDXL+Lubrifont+SC&display=swap">
+<style>
+:root { color-scheme: dark; --bg: oklch(.2 .028 235); --raise: oklch(.34 .045 235); --accent: oklch(.83 .13 235); --ink: oklch(.97 .008 235); --soft: oklch(.81 .028 235); }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--ink); font: 17px/1.6 'PingFang SC', system-ui, sans-serif; }
+form { width: min(100%, 380px); display: grid; gap: 18px; }
+h1 { margin: 0; font: 400 48px/1.1 'WDXL Lubrifont SC', 'PingFang SC', sans-serif; }
+p { margin: 0; color: var(--soft); }
+#no { color: #ffab9b; min-height: 1.6em; }
+input, button { height: 60px; width: 100%; border: 0; border-radius: 12px; font: inherit; }
+input { background: var(--raise); color: var(--ink); text-align: center; font-size: 30px; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+button { background: var(--accent); color: oklch(.2 .05 235); font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .5; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<form>
+  <h1>动漫下载器</h1>
+  <p id="how">在 Mac 上打开动漫下载器的“设置”，把“局域网访问”里的 6 位配对码填在这里。这台设备只用填一次。</p>
+  <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="配对码" aria-describedby="how no" required>
+  <button>配对</button>
+  <p id="no" role="alert"></p>
+</form>
+<script>
+const form = document.forms[0], code = document.getElementById('code'), no = document.getElementById('no'), send = form.querySelector('button');
+const ua = navigator.userAgent;
+const name = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android 设备' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows 电脑' : '新设备';
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  send.disabled = true; no.textContent = '';
+  try {
+    const r = await fetch('/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code.value.trim(), name }) });
+    if (r.ok) return location.reload();
+    no.textContent = (await r.json()).error;
+  } catch { no.textContent = '连不上 Mac，确认它醒着，而且连的是同一个 Wi-Fi。'; }
+  send.disabled = false; code.select();
+};
+</script>
+</body>
+</html>

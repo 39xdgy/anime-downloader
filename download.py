@@ -4,6 +4,7 @@
 """
 
 import argparse
+import html
 import json
 import re
 import shutil
@@ -127,6 +128,13 @@ def fetch(url, tries=SEGMENT_TRIES):
             time.sleep(attempt)
 
 
+def tidy(text):
+    """The site's description as plain text, one paragraph a line."""
+    text = html.unescape(re.sub(r"<[^>]*>", "\n", text or ""))
+    lines = (re.sub(r"\s+", " ", line).strip() for line in re.split(r"[\r\n]+|\u3000{2,}", text))
+    return "\n".join(line for line in lines if line)
+
+
 def show_status(name, weekday=""):
     """The site's newest-episode name as something readable."""
     name = name or ""
@@ -219,15 +227,18 @@ class Site:
         self._browser.close()
         self._pw.stop()
 
-    def _watch(self, path, matches, read):
-        """Open a page; return the first non-None read(response) among matching URLs."""
+    def _watch(self, path, matches, read, enough=lambda: False):
+        """Open a page; return the first non-None read(response) among matching URLs.
+
+        Gives up when enough() says there is no point in waiting longer.
+        """
         page = self._browser.new_page()
         seen = []
         page.on("response", lambda r: seen.append(r) if matches(r.url) else None)
         try:
             page.goto(SITE + path, wait_until="commit", timeout=PAGE_TIMEOUT * 1000)
             deadline = time.monotonic() + PAGE_TIMEOUT
-            while time.monotonic() < deadline:
+            while time.monotonic() < deadline and not enough():
                 while seen:
                     found = read(seen.pop(0))
                     if found is not None:
@@ -237,18 +248,38 @@ class Site:
         finally:
             page.close()
 
-    def episodes(self, show_key):
-        """Full episode list. (The search API leaves out the middle of long lists.)"""
+    def show(self, show_key):
+        """{"about": what it is about, or "", "episodes": all of them}
+
+        (The search API leaves out the middle of long lists.)
+        """
+        found = {}
 
         def read(response):
-            info = (response.json().get("data") or {}).get("info") or []
-            items = info[0].get("playList") if info else None
-            return [{"key": e["key"], "name": e["name"]} for e in items] if items else None
+            if "/video/detail" in response.url:
+                try:
+                    found["about"] = tidy(response.json()["data"]["info"][0]["contxt"])
+                except Exception:
+                    found["about"] = ""  # nice to have; the episodes matter more
+            else:
+                info = (response.json().get("data") or {}).get("info") or []
+                if items := info[0].get("playList") if info else None:
+                    found["episodes"] = [{"key": e["key"], "name": e["name"]} for e in items]
+                    found["at"] = time.monotonic()
+            return found if "about" in found and "episodes" in found else None
 
-        found = self._watch(f"/play/{show_key}", lambda u: "/video/languagesplaylist" in u, read)
-        if not found:
+        self._watch(
+            f"/play/{show_key}",
+            lambda u: "/video/languagesplaylist" in u or "/video/detail" in u,
+            read,
+            lambda: "at" in found and time.monotonic() > found["at"] + 3,
+        )
+        if "episodes" not in found:
             raise DownloadError("没拿到剧集列表，网站可能改版了")
-        return found
+        return {"about": found.get("about", ""), "episodes": found["episodes"]}
+
+    def episodes(self, show_key):
+        return self.show(show_key)["episodes"]
 
     def recommendations(self, kind):
         """{"guess": …, "new": …}: the public lists on the site's page for this kind."""

@@ -234,6 +234,10 @@ seasons.json
 seasons.tmp
 series.json
 series.tmp
+progress.json
+progress.tmp
+lan.json
+lan.tmp
 reference/
 downloads/
 *.ts

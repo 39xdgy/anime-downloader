@@ -39,9 +39,10 @@ def server(tmp_path, monkeypatch):
         target.write_bytes(b"x" * 10)
 
     monkeypatch.setattr(app, "fetch_and_save", save)
-    monkeypatch.setattr(
-        app, "fetch_episodes", lambda key: [{"key": f"k{i}", "name": f"0{i}"} for i in range(1, 5)]
-    )
+    monkeypatch.setattr(app, "fetch_show", lambda key: {
+        "about": "讲的是什么",
+        "episodes": [{"key": f"k{i}", "name": f"0{i}"} for i in range(1, 5)],
+    })  # fmt: skip
     monkeypatch.setattr(d, "hot_lists", lambda: {
         "动漫": [card("a", "仙逆", "大陆", ""), card("b", "海贼王", "日本", "")]
     })  # fmt: skip
@@ -85,7 +86,9 @@ def test_download_then_library(server):
     assert wait_idle(server) == {"01": "done", "02": "done", "03": "fail"}
     lib = json.loads(call(server, "GET", "/api/library")[1])
     assert lib == [{"title": "A_B", "episodes": ["01", "02"], "size": 20}]
-    eps = json.loads(call(server, "GET", "/api/episodes?key=s&title=A/B")[1])
+    found = json.loads(call(server, "GET", "/api/show?key=s&title=A/B")[1])
+    eps = found["episodes"]
+    assert found["about"] == "讲的是什么"
     assert [e["have"] for e in eps] == [True, True, False, False]
     assert eps[0]["number"] == 1
 
@@ -112,7 +115,7 @@ def test_other_sites_are_refused(server):
 
 
 def test_bad_input(server):
-    assert call(server, "GET", "/api/episodes?key=../x&title=a")[0] == 400
+    assert call(server, "GET", "/api/show?key=../x&title=a")[0] == 400
     assert call(server, "POST", "/api/download", {"key": "s"})[0] == 400
     assert call(server, "POST", "/api/open", {"title": "../.."})[0] == 502
 
@@ -157,7 +160,7 @@ def test_settings_are_saved_and_checked(tmp_path):
     app.Settings(path).update({"kinds": ["电影", "动漫"], "searchKinds": True})
     again = app.Settings(path)
     assert again.values["kinds"] == ["动漫", "电影"] and again.values["searchKinds"] is True
-    for bad in ({"kinds": ["游戏"]}, {"kinds": "动漫"}, {"hideOwned": 1}, {"other": True}, [1]):
+    for bad in ({"kinds": ["游戏"]}, {"kinds": "动漫"}, {"hideOwned": 1}, {"hideAway": "yes"}, {"other": True}, [1]):
         with pytest.raises((TypeError, ValueError)):
             again.update(bad)
     path.write_text("broken")
@@ -837,3 +840,89 @@ def test_series_timeline(server, claude, monkeypatch):
     query = "key=zz&title=" + quote("没有这部") + "&kind=" + quote("动漫")
     assert json.loads(call(server, "GET", f"/api/series?{query}")[1]) == {"parts": [], "more": False}
     assert call(server, "GET", "/api/series?key=../x&title=a")[0] == 400
+
+
+@pytest.fixture
+def outside(server, tmp_path):
+    """The same program as another device sees it."""
+    ours = server.RequestHandlerClass.lan
+    ours.attach(server.RequestHandlerClass, 0)
+    ours.turn(True)
+    yield ours._server
+    ours.turn(False)
+
+
+def test_other_devices_need_the_code(server, outside, tmp_path):
+    port = outside.server_address[1]
+    home = {"Host": f"192.168.1.5:{port}"}
+
+    page = call(outside, "GET", "/", **home)
+    assert page[0] == 200 and "配对码" in page[1].decode() and "季度榜" not in page[1].decode()
+    for path in ("/api/state", "/api/lan", "/video?title=a&name=1"):
+        assert call(outside, "GET", path, **home)[0] == 401
+    assert call(outside, "POST", "/api/delete", {"title": "A/B", "episodes": ["01"]}, **home)[0] == 401
+    for bad in ("evil.com", "8.8.8.8", "192.168.1.5.evil.com"):
+        assert call(outside, "GET", "/", Host=f"{bad}:{port}")[0] == 403
+        assert call(outside, "POST", "/api/pair", {"code": "1"}, Host=f"{bad}:{port}")[0] == 403
+    away = {**home, "Origin": "http://evil.com"}
+    code = post(server, "/api/lan", {"code": "new"})[1]["code"]
+    assert call(outside, "POST", "/api/pair", {"code": code}, **away)[0] == 403
+    assert call(server, "POST", "/api/pair", {"code": code})[0] == 403  # nothing to pair here
+
+    def pair(code):
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        body = json.dumps({"code": code, "name": "iPad"})
+        conn.request("POST", "/api/pair", body, {**home, "Content-Type": "application/json"})
+        r = conn.getresponse()
+        return r.status, (r.getheader("Set-Cookie") or "").split(";")[0]
+
+    assert pair("nope")[0] == 403
+    status, cookie = pair(code)
+    assert status == 200 and pair(code)[0] == 403  # works once
+    mine = {**home, "Cookie": cookie}
+    assert "季度榜" in call(outside, "GET", "/", **mine)[1].decode()
+    info = json.loads(call(outside, "GET", "/api/info", **mine)[1])
+    assert info["outside"] and str(tmp_path) not in json.dumps(info)
+    assert call(outside, "GET", "/api/state", **{**mine, "Host": f"evil.com:{port}"})[0] == 403
+    # Some things stay with the Mac.
+    assert call(outside, "GET", "/api/lan", **mine)[0] == 502
+    for path, body in (("/api/lan", {"code": "new"}), ("/api/open", {"title": "a"}), ("/api/brain", {"key": "k"})):
+        assert call(outside, "POST", path, body, **mine)[0] == 502
+
+    saved = (tmp_path / "lan.json").read_text()
+    assert cookie.split("=")[1] not in saved
+    again = app.lan.Lan(tmp_path / "lan.json")  # a restart
+    assert again.on and again.knows(cookie.split("=")[1]) and not again.knows("") and not again.knows(None)
+
+    device = json.loads(call(server, "GET", "/api/lan")[1])["devices"][0]
+    assert device["name"] == "iPad"
+    post(server, "/api/lan", {"forget": device["id"]})
+    assert call(outside, "GET", "/api/state", **mine)[0] == 401
+
+
+def test_codes_run_out(server, outside, monkeypatch):
+    ours = server.RequestHandlerClass.lan
+    code = ours.reply()["code"]
+    for _ in range(app.lan.TRIES):
+        assert ours.pair("nope", "") is None
+    assert ours.pair(code, "") is None
+    assert ours.reply()["locked"] and ours.reply()["code"] is None  # looking is not enough
+    code = post(server, "/api/lan", {"code": "new"})[1]["code"]
+    start = time.monotonic()
+    monkeypatch.setattr(app.lan.time, "monotonic", lambda: start + app.lan.CODE_MINUTES * 60 + 1)
+    assert ours.pair(code, "") is None and ours.pair(ours.reply()["code"], "")
+    post(server, "/api/lan", {"on": False})
+    assert ours.reply()["code"] is None and ours.pair("", "") is None
+
+
+def test_progress_is_shared(server, tmp_path):
+    post(server, "/api/progress", {"watched": {"某片": {"01": [100, 1400]}}, "now": {"title": "某片", "name": "01"}})
+    old = {"某片": {"01": [5, 1400], "02": [9, 1400]}, "别的": {"正片": [1, 2]}}
+    post(server, "/api/progress", {"watched": old, "now": {"title": "别的", "name": "正片"}, "old": True})
+    found = json.loads(call(server, "GET", "/api/progress")[1])
+    assert found["watched"] == {"某片": {"01": [100, 1400], "02": [9, 1400]}, "别的": {"正片": [1, 2]}}
+    assert found["now"]["title"] == "某片"
+    assert json.loads(call(server, "GET", "/api/state")[1])["changes"]["progress"] == 2
+    assert app.Progress(tmp_path / "progress.json").values["now"]["name"] == "01"
+    for bad in ({"watched": {"a": {"1": "x"}}}, {"watched": []}, {}):
+        assert call(server, "POST", "/api/progress", bad)[0] == 400

@@ -78,3 +78,36 @@ def test_failed_segment_leaves_nothing_behind(tmp_path, segments, monkeypatch):
     with pytest.raises(d.DownloadError):
         d.save_episode(PLAYLIST, "https://h/l.m3u8", target)
     assert list(target.parent.iterdir()) == []
+
+
+class Reply:
+    def __init__(self, url, info):
+        self.url, self.info = url, info
+
+    def json(self):
+        return {"data": {"info": self.info}}
+
+
+def test_show(monkeypatch):
+    """The description is a bonus: without it the episodes still come."""
+    detail = Reply("/v3/video/detail", [{"contxt": "第一段&amp;。\u3000\u3000第二 <b>段</b>"}])
+    broken = Reply("/v3/video/detail", [])
+    empty = Reply("/v3/video/languagesplaylist", [])
+    listed = Reply("/v3/video/languagesplaylist", [{"playList": [{"key": "k", "name": "01", "x": 1}]}])
+
+    def watch(*replies):
+        def _watch(self, path, matches, read, enough):
+            assert all(matches(r.url) for r in replies) and not enough()
+            return next((f for r in replies if (f := read(r)) is not None), None)
+
+        monkeypatch.setattr(d.Site, "_watch", _watch)
+        return d.Site().show("k")
+
+    episodes = [{"key": "k", "name": "01"}]
+    assert watch(detail, empty, listed)["about"].split("\n")[0] == "第一段&。"
+    assert watch(listed, detail)["episodes"] == episodes
+    for replies in ((broken, listed), (listed,)):
+        found = watch(*replies)
+        assert (found["about"], found["episodes"]) == ("", episodes)
+    with pytest.raises(d.DownloadError):
+        watch(detail)
